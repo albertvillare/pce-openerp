@@ -3738,6 +3738,13 @@ export class Wysiwyg extends Component {
             el.setAttribute('src', newAttachmentSrc);
             // Also update carousel thumbnail.
             weUtils.forwardToThumbnail(el);
+            if (newAttachmentSrc.includes("?placeholder=1")) {
+                // Reset image to a clean state if a placeholder is returned.
+                const imgEl = document.createElement("img");
+                imgEl.src = newAttachmentSrc;
+                el.insertAdjacentElement("afterend", imgEl);
+                el.remove();
+            }
         }
     }
 
