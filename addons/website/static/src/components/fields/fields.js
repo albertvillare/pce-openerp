@@ -3,7 +3,8 @@ import {standardFieldProps} from '@web/views/fields/standard_field_props';
 import { UrlField, urlField } from "@web/views/fields/url/url_field";
 import {registry} from '@web/core/registry';
 import { _t } from '@web/core/l10n/translation';
-import { Component, useEffect, useRef } from "@odoo/owl";
+import { Component, useEffect, useRef, useState } from "@odoo/owl";
+import { charField, CharField } from "@web/views/fields/char/char_field";
 
 /**
  * Displays website page dependencies and URL redirect options when the page URL
@@ -110,3 +111,51 @@ export const imageRadioField = {
 };
 
 registry.category("fields").add("image_radio", imageRadioField);
+
+/**
+ * A Char field that updates its value on input.
+ */
+export class UrlWarningBannerVisibilityCharField extends CharField {
+    static template = "website.UrlWarningBannerVisibilityCharField";
+
+    setup() {
+        super.setup();
+        this.state = useState({
+            isUrlFromExists: this.props.record.data.is_url_from_exist,
+        });
+    }
+
+    onFocus(ev) {
+        if (this.state.isUrlFromExists) {
+            this.props.record.update({ is_url_from_exist: false });
+            this.state.isUrlFromExists = false;
+        }
+    }
+
+    onBlur() {
+        const currentValue = this.input.el.value;
+        const recordValue = this.props.record.data.url_from;
+
+        if (
+            currentValue !== "" &&
+            !this.state.isUrlFromExists &&
+            currentValue === recordValue
+        ) {
+            this.props.record.update(
+                { is_url_from_exist: true },
+                { save: true }
+            );
+            this.state.isUrlFromExists = true;
+        }
+        super.onBlur();
+    }
+}
+
+export const urlWarningBannerVisibilityCharField = {
+    ...charField,
+    component: UrlWarningBannerVisibilityCharField,
+};
+
+registry
+    .category("fields")
+    .add("url_warning_banner_visibility", urlWarningBannerVisibilityCharField);
