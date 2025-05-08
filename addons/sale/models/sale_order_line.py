@@ -1580,19 +1580,24 @@ class SaleOrderLine(models.Model):
             {
                 'quantity': float,
                 'price': float,
+                'productUnitPrice': float (optional)
                 'readOnly': bool,
                 'uomDisplayName': String,
+                'productUomDisplayName': string
+
             }
         """
         if len(self) == 1:
             return {
                 'quantity': self.product_uom_qty,
                 'price': self.price_unit,
+                'productUnitPrice': self.product_uom_id._compute_price(self.price_unit, self.product_id.uom_id),
                 'readOnly': (
                     self.order_id._is_readonly()
                     or bool(self.combo_item_id)
                 ),
                 'uomDisplayName': self.product_uom_id.display_name,
+                'productUomDisplayName': self.product_id.uom_id.display_name,
             }
         elif self:
             self.product_id.ensure_one()
