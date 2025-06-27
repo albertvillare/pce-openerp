@@ -1,6 +1,8 @@
 import { ActionSwiper } from "@web/core/action_swiper/action_swiper";
+import { TOUCH_SELECTION_THRESHOLD } from "@web/views/utils";
 import { CalendarCommonRenderer } from "./calendar_common/calendar_common_renderer";
 import { CalendarYearRenderer } from "./calendar_year/calendar_year_renderer";
+
 
 import { Component } from "@odoo/owl";
 
@@ -24,6 +26,9 @@ export class CalendarRenderer extends Component {
         onSquareSelection: Function,
         cleanSquareSelection: Function,
     };
+    get initialDate() {
+        return this.props.model.date;
+    }
     get concreteRenderer() {
         return this.constructor.components[this.props.model.scale];
     }
@@ -31,29 +36,43 @@ export class CalendarRenderer extends Component {
         if (this.props.model.scale === "year") {
             return {
                 model: this.props.model,
+                initialDate: this.initialDate,
                 isWeekendVisible: this.props.isWeekendVisible,
                 createRecord: this.props.createRecord,
                 editRecord: this.props.editRecord,
                 deleteRecord: this.props.deleteRecord,
             };
         }
-        return this.props;
+        return {
+            ...this.props,
+            initialDate: this.initialDate,
+        };
     }
     get calendarKey() {
         return `${this.props.model.scale}_${this.props.model.date.valueOf()}`;
     }
     get actionSwiperProps() {
         return {
-            onLeftSwipe: this.env.isSmall
-                ? { action: () => this.props.setDate("next") }
-                : undefined,
-            onRightSwipe: this.env.isSmall
-                ? { action: () => this.props.setDate("previous") }
-                : undefined,
-            animationOnMove: false,
+            onLeftSwipe: this.getSwiperProps("next"),
+            onRightSwipe: this.getSwiperProps("previous"),
             animationType: "forwards",
-            swipeDistanceRatio: 6,
-            swipeInvalid: () => Boolean(document.querySelector(".o_event.fc-mirror")),
+            enabledDuration: TOUCH_SELECTION_THRESHOLD
+        };
+    }
+    getSwiperProps(direction) {
+        const targetDate = this.initialDate[direction === "next" ? "plus" : "minus"]({
+            [`${this.props.model.scale}s`]: 1,
+        });
+        return {
+            action: () => this.props.setDate(direction),
+            slot: {
+                component: this.concreteRenderer,
+                props: {
+                    ...this.concreteRendererProps,
+                    initialDate: targetDate,
+                    isDisabled: true
+                },
+            },
         };
     }
 }
