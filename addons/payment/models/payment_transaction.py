@@ -270,6 +270,30 @@ class PaymentTransaction(models.Model):
                 # In sudo mode because we need to be able to read on provider fields.
                 tx.sudo()._send_capture_request()
 
+    def action_post_process(self):
+        """Trigger the post-processing of the transactions that have not been processed by the cron.
+        Normally, the post-processing is triggered by the cron job, but in order to pinpoint the
+        user can use this button to find cause of an error.
+
+        :return: A client action to display a notification about the post-processing result.
+        :rtype: action.clinent | UserError
+        """
+        self.ensure_one()
+        if self.is_post_processed:
+            raise UserError(_(
+                "This transaction has been already post-processed. Don't try to mess with the "
+                "system."
+            ))
+        self._post_process()
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'type': 'success',
+                'message': _("Post-Processing Successful"),
+            },
+        }
+
     def action_void(self):
         """ Check the state of the transaction and request to have them voided. """
         payment_utils.check_rights_on_recordset(self)
