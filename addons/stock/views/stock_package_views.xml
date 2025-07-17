@@ -46,7 +46,7 @@
                             <field name="parent_package_id" domain="[('id', '!=', id), '|', ('location_id', '=', location_id), ('location_id', '=', False)]" widget="package_m2o" context="{'show_src_package': 1}"/>
                         </group>
                         <group>
-                            <field name='company_id' groups="base.group_multi_company"/>
+                            <field name='company_id' placeholder="Visible to all" groups="base.group_multi_company"/>
                             <field name="pack_date"/>
                         </group>
                     </group>

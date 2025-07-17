@@ -34,9 +34,7 @@ class StockPackage(models.Model):
         'stock.location', 'Location', compute='_compute_package_info',
         index=True, readonly=False, store=True, recursive=True)
     location_dest_id = fields.Many2one('stock.location', 'Destination location', compute='_compute_location_dest_id', search="_search_location_dest_id")
-    company_id = fields.Many2one(
-        'res.company', 'Company', compute='_compute_package_info',
-        index=True, readonly=True, store=True, recursive=True)
+    company_id = fields.Many2one('res.company', 'Company', index=True)
     owner_id = fields.Many2one(
         'res.partner', 'Owner', compute='_compute_owner_id', search='_search_owner',
         readonly=True, compute_sudo=True)
@@ -156,16 +154,11 @@ class StockPackage(models.Model):
     def _compute_package_info(self):
         for package in self:
             package.location_id = False
-            package.company_id = False
             quants = package.quant_ids.filtered(lambda q: q.product_uom_id.compare(q.quantity, 0) > 0)
             if quants:
                 package.location_id = quants[0].location_id
-                if all(q.company_id == quants[0].company_id for q in package.quant_ids):
-                    package.company_id = quants[0].company_id
             elif package.child_package_ids:
                 package.location_id = package.child_package_ids[0].location_id
-                if all(p.company_id == package.child_package_ids[0] for p in package.child_package_ids):
-                    package.company_id = package.child_package_ids[0].company_id
 
     @api.depends('child_package_dest_ids')
     def _compute_picking_ids(self):
