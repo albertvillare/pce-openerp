@@ -887,6 +887,29 @@ class MailMessage(models.Model):
             },
         )
 
+    def mark_as_unread(self):
+        """Sets the needaction on the message for the current partner"""
+        self.ensure_one()
+        self.check_access("read")
+        notification = self.env["mail.notification"].search([
+            ("mail_message_id", "=", self.id),
+            ("res_partner_id", "=", self.env.user.partner_id.id),
+            ("notification_type", "=", "inbox"),
+        ])
+        if not notification:
+            return
+        notification.update({
+            "is_read": False,
+            "read_date": False,
+        })
+        self.env.user._bus_send(
+            "mail.message/mark_as_unread",
+            {
+                "message_id": self.id,
+                "store_data": Store().add(self).get_result(),
+            },
+        )
+
     @api.model
     def unstar_all(self):
         """ Unstar messages for the current partner. """

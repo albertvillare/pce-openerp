@@ -282,6 +282,44 @@ export class MailMessage extends models.ServerModel {
         }
     }
 
+    mark_as_unread(ids) {
+        /** @type {import("mock_models").BusBus} */
+        const BusBus = this.env["bus.bus"];
+        /** @type {import("mock_models").MailNotification} */
+        const MailNotification = this.env["mail.notification"];
+
+        const messages = this.browse(ids);
+        for (const message of messages) {
+            const notification = MailNotification.search_read(
+                [
+                    ["mail_message_id", "=", message.id],
+                    ["res_partner_id", "=", this.env.user.partner_id],
+                    ["notification_type", "=", "inbox"],
+                ],
+                ["mail_message_id"]
+            );
+            if (notification.length === 0) {
+                return;
+            } else {
+                MailNotification.write(
+                    notification.map((e) => e.id),
+                    { is_read: false, read_date: false }
+                );
+            }
+            BusBus._sendone(
+                this._bus_notification_target(message.id),
+                "mail.message/mark_as_unread",
+                {
+                    message_id: message.id,
+                    store_data: new mailDataHelpers.Store(
+                        this.browse(message.id),
+                        makeKwArgs({ for_current_user: true })
+                    ).get_result(),
+                }
+            );
+        }
+    }
+
     unlink() {
         const messageByPartnerId = {};
         for (const message of this) {
