@@ -3,7 +3,7 @@
 
 from markupsafe import Markup
 
-from odoo import _, fields, models, tools
+from odoo import _, api, fields, models
 from odoo.tools.misc import file_open
 
 
@@ -19,13 +19,61 @@ class MailingMailingTest(models.TransientModel):
          This enables a user to do quick successive tests without having to type it every time.
          As this is a transient model, it will not always work, but is sufficient as just a default
          value. """
-        return self.env['mailing.mailing.test'].search([
-            ('create_uid', '=', self.env.uid),
-        ], order='create_date desc', limit=1).email_to or self.env.user.email_formatted
+        last = self.env['mailing.mailing.test'].search(
+            [('create_uid', '=', self.env.uid)], order='create_date desc', limit=1
+        )
+        if last and last.partner_ids:
+            return last.partner_ids
+        return None
 
-    email_to = fields.Text(string='Recipients', required=True,
-                           help='Carriage-return-separated list of email addresses.', default=_default_email_to)
+    def _get_model_selection(self):
+        models = self.env["ir.model"].sudo().search([("transient", "=", False)])
+        return [(model.model, model.name) for model in models]
+
     mass_mailing_id = fields.Many2one('mailing.mailing', string='Mailing', required=True, ondelete='cascade')
+    email_from = fields.Char(string="From", related="mass_mailing_id.email_from", readonly=True)
+    subject = fields.Char(string="Subject", compute="_compute_subject")
+    body_html = fields.Html(string="Preview Body", compute="_compute_body_preview", sanitize="email_outgoing")
+    preview_for = fields.Reference(string="Preview for", selection=_get_model_selection, compute="_compute_test_recipient_ref")
+    partner_ids = fields.Many2many("res.partner", string="To", default=_default_email_to)
+
+    @api.depends("preview_for")
+    def _compute_subject(self):
+        for record in self:
+            mailing = record.mass_mailing_id
+            record.subject = mailing._render_field("subject", record.preview_for.ids, compute_lang=False)[record.preview_for.id]
+
+    @api.depends("mass_mailing_id.mailing_model_real")
+    def _compute_test_recipient_ref(self):
+        for record in self:
+            model = record.mass_mailing_id.mailing_model_real
+            res = self.env[model].search([], limit=1)
+            record.preview_for = f"{model},{res.id}" if res else False
+
+    @api.depends("preview_for")
+    def _compute_body_preview(self):
+        with file_open("mass_mailing/static/src/scss/mass_mailing_mail.scss", "r") as file:
+            styles = file.read()
+        for record in self:
+            mailing = record.mass_mailing_id
+            body_html = mailing._render_field("body_html", record.preview_for.ids, compute_lang=False, options={"preserve_comments": True})[record.preview_for.id]
+            record.body_html = self.env["ir.qweb"]._render("mass_mailing.mass_mailing_mail_layout", {
+                "body": body_html,
+                "mailing_style": Markup("<style>%s</style>") % styles,
+            }, minimal_qcontext=True)
+
+    def action_open_test_email_dialog(self):
+        self.ensure_one()
+        ctx = dict(self.env.context, dialog_size="medium")
+        return {
+            "name": _("To which address should we send a test email?"),
+            "type": "ir.actions.act_window",
+            "res_model": "mailing.mailing.test",
+            "view_id": self.env.ref("mass_mailing.mass_mailing_test_email_view_form").id,
+            "view_mode": "form",
+            "target": "new",
+            "context": ctx,
+        }
 
     def send_mail_test(self):
         self.ensure_one()
@@ -34,15 +82,6 @@ class MailingMailingTest(models.TransientModel):
         self = self.with_context(ctx)
 
         mails_sudo = self.env['mail.mail'].sudo()
-        valid_emails = []
-        invalid_candidates = []
-        for candidate in self.email_to.splitlines():
-            test_email = tools.email_split(candidate)
-            if test_email:
-                valid_emails.append(test_email[0])
-            else:
-                invalid_candidates.append(candidate)
-
         mailing = self.mass_mailing_id
         record = self.env[mailing.mailing_model_real].search([], limit=1)
 
@@ -65,11 +104,11 @@ class MailingMailingTest(models.TransientModel):
 
         with file_open("mass_mailing/static/src/scss/mass_mailing_mail.scss", "r") as fd:
             styles = fd.read()
-        for valid_email in valid_emails:
+        for partner in self.partner_ids:
             mail_values = {
                 'email_from': mailing.email_from,
                 'reply_to': mailing.reply_to,
-                'email_to': valid_email,
+                'email_to': partner.email,
                 'subject': subject,
                 'body_html': self.env['ir.qweb']._render('mass_mailing.mass_mailing_mail_layout', {
                     'body': full_body,
@@ -88,12 +127,11 @@ class MailingMailingTest(models.TransientModel):
         mails_sudo.with_context({'mailing_test_mail': True}).send()
 
         notification_messages = []
-        if invalid_candidates:
-            notification_messages.append(
-                _('Mailing addresses incorrect: %s', ', '.join(invalid_candidates)))
+        has_sent = False
 
         for mail_sudo in mails_sudo:
             if mail_sudo.state == 'sent':
+                has_sent = True
                 notification_messages.append(
                     _('Test mailing successfully sent to %s', mail_sudo.email_to))
             elif mail_sudo.state == 'exception':
@@ -109,5 +147,16 @@ class MailingMailingTest(models.TransientModel):
             self.mass_mailing_id._message_log(body=Markup('<ul>%s</ul>') % Markup().join(
                 [Markup('<li>%s</li>') % notification_message for notification_message in notification_messages]
             ))
+
+        if has_sent:
+            return {
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {
+                    "message": _("Test mailing successfully sent"),
+                    "type": "success",
+                    "next": {"type": "ir.actions.act_window_close"},
+                },
+            }
 
         return True

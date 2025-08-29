@@ -227,6 +227,7 @@ class MailingMailing(models.Model):
     link_trackers_count = fields.Integer(compute="_compute_link_trackers_count", string="Link Trackers Count")
     next_departure = fields.Datetime(compute="_compute_next_departure", string='Scheduled date')
     # UX
+    failed_bounced_total = fields.Integer(compute="_compute_failed_bounced_total")
     next_departure_is_past = fields.Boolean(compute="_compute_next_departure")
     warning_message = fields.Char(
         'Warning Message', compute='_compute_warning_message',
@@ -281,6 +282,9 @@ class MailingMailing(models.Model):
 
     def _compute_total(self):
         for mass_mailing in self:
+            if mass_mailing.mailing_model_real not in self.env:
+                mass_mailing.total = 0
+                continue
             total = self.env[mass_mailing.mailing_model_real].search_count(mass_mailing._get_recipients_domain())
             if total and mass_mailing.ab_testing_enabled and mass_mailing.ab_testing_pc < 100:
                 total = max(int(total / 100.0 * mass_mailing.ab_testing_pc), 1)
@@ -509,6 +513,11 @@ class MailingMailing(models.Model):
     def _get_ab_testing_description_modifying_fields(self):
         return ['ab_testing_enabled', 'ab_testing_pc', 'ab_testing_schedule_datetime', 'ab_testing_winner_selection', 'campaign_id']
 
+    @api.depends("failed", "bounced")
+    def _compute_failed_bounced_total(self):
+        for rec in self:
+            rec.failed_bounced_total = rec.failed + rec.bounced
+
     # ------------------------------------------------------
     # ORM
     # ------------------------------------------------------
@@ -630,12 +639,13 @@ class MailingMailing(models.Model):
 
     def action_test(self):
         self.ensure_one()
-        ctx = dict(self.env.context, default_mass_mailing_id=self.id, dialog_size='medium')
+        ctx = dict(self.env.context, default_mass_mailing_id=self.id, dialog_size='large')
         return {
-            'name': _('Test Mailing'),
+            'name': _('Preview Your Mailing'),
             'type': 'ir.actions.act_window',
             'view_mode': 'form',
             'res_model': 'mailing.mailing.test',
+            'view_id': self.env.ref('mass_mailing.view_mail_mass_mailing_test_form').id,
             'target': 'new',
             'context': ctx,
         }

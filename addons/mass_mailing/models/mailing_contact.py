@@ -47,6 +47,8 @@ class MailingContact(models.Model):
         compute='_compute_opt_out', search='_search_opt_out',
         help='Opt out flag for a specific mailing list. '
              'This field should not be used in a view without a unique and active mailing list context.')
+    mailing_count = fields.Integer(compute="_compute_mailing_count")
+    mailing_list_names = fields.Char(string="Mailing List", compute="_compute_mailing_list_names")
 
     @api.model
     def fields_get(self, allfields=None, attributes=None):
@@ -90,6 +92,18 @@ class MailingContact(models.Model):
         else:
             for record in self:
                 record.opt_out = False
+
+    def _compute_mailing_count(self):
+        for record in self:
+            record.mailing_count = self.env["mailing.trace"].search_count([
+                ("model", "=", "mailing.contact"),
+                ("res_id", "=", record.ids)
+            ])
+
+    @api.depends("list_ids")
+    def _compute_mailing_list_names(self):
+        for record in self:
+            record.mailing_list_names = ", ".join(record.list_ids.mapped("name"))
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -174,6 +188,16 @@ class MailingContact(models.Model):
         action['target'] = 'new'
         action['context'] = ctx
 
+        return action
+
+    def action_view_mailings(self):
+        self.ensure_one()
+        action = self.env["ir.actions.actions"]._for_xml_id("mass_mailing.mailing_trace_action")
+        action["display_name"] = _("Statistics")
+        action["domain"] = [("model", "=", "mailing.contact"), ("res_id", "=", self.ids)]
+        action["views"] = [
+            (self.env.ref("mass_mailing.mailing_trace_view_tree_statistics").id, "list"),
+        ]
         return action
 
     @api.model

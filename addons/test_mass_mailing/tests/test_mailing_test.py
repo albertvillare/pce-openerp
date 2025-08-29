@@ -38,8 +38,9 @@ class TestMailingTest(TestMassMailCommon):
     @mute_logger('odoo.addons.mail.models.mail_render_mixin')
     def test_mailing_test_button(self):
         mailing = self.test_mailing_bl.with_env(self.env)
+        partner = self.env['res.partner'].create({'name': 'Test Recipient', 'email': 'test@test.com'})
         mailing_test = self.env['mailing.mailing.test'].create({
-            'email_to': 'test@test.com',
+            'partner_ids': [(6, 0, [partner.id])],
             'mass_mailing_id': mailing.id,
         })
 
@@ -86,8 +87,9 @@ class TestMailingTest(TestMassMailCommon):
         This also checks that other links containing the /view route aren't replaced along the way.
         """
         mailing = self.test_mailing_bl.with_env(self.env)
+        partner = self.env['res.partner'].create({'name': 'Test Recipient', 'email': 'test@test.com'})
         mailing_test = self.env['mailing.mailing.test'].create({
-            'email_to': 'test@test.com',
+            'partner_ids': [(6, 0, [partner.id])],
             'mass_mailing_id': mailing.id,
         })
         # Test if link snippets are correctly converted
@@ -120,12 +122,13 @@ class TestMailingTest(TestMassMailCommon):
         """ Check that both test and real emails will format the qweb and inline
         placeholders correctly in body and subject. """
         mailing = self.test_mailing_bl.with_env(self.env)
+        partner = self.env['res.partner'].create({'name': 'Test Recipient', 'email': 'test@test.com'})
         mailing.write({
             'body_html': '<p>Hello {{ object.name }} <t t-out="object.name"/></p>',
             'subject': 'Subject {{ object.name }} <t t-out="object.name"/>',
         })
         mailing_test = self.env['mailing.mailing.test'].create({
-            'email_to': 'test@test.com',
+            'partner_ids': [(6, 0, [partner.id])],
             'mass_mailing_id': mailing.id,
         })
 
@@ -156,7 +159,7 @@ class TestMailingTest(TestMassMailCommon):
         self.assertEqual(
             self.env['mailing.mailing.test'].create({
                 'mass_mailing_id': mailing.id,
-            }).email_to,
+            }).partner_ids[0].email,
             'test@test.com',
             "Should use the value of the previous record's email_to as default",
         )
