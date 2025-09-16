@@ -602,6 +602,7 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon):
         self.assertRecordValues(po_2.order_line, [
             {'product_id': self.product_1.id, 'product_qty': 10},
         ])
+<<<<<<< 0e63f4a22021dbda2a9d3449e06d6d06cbc8ee05
 
         # Check the same with based_on actual demand.
         product_ad = self.env['product.product'].create([{
@@ -703,3 +704,31 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon):
         self.assertRecordValues(po_2.order_line, [
             {'product_id': product_ad.id, 'product_qty': 4},
         ])
+||||||| 153a99da08f7e300c4644487001ba71a07ac211a
+=======
+
+    def test_purchase_order_suggest_access_error_non_admin(self):
+        """ Test that non-admin users can use the suggest feature without access errors """
+        today = fields.Datetime.now()
+        warehouse = self.delivery_type.warehouse_id
+        self.env = self.env(user=self.res_users_purchase_user)
+        self.env['stock.quant']._update_available_quantity(self.product_1, warehouse.lot_stock_id, 15)
+        self._create_and_process_delivery_at_date(
+            [(self.product_1, 10)], today - relativedelta(months=1), warehouse=warehouse
+        )
+        po = self.env['purchase.order'].create({
+            'partner_id': self.partner_1.id,
+        })
+        action = po.action_display_suggest()
+        context = {
+            **action['context'],
+            'default_product_ids': self.product_1.ids,
+        }
+        po_suggest = self.env['purchase.order.suggest'].with_context(context).create({
+            'number_of_days': 30,
+            'based_on': 'one_month',
+            'percent_factor': 100,
+        })
+        po_suggest.action_purchase_order_suggest()
+        self.assertEqual(po_suggest.estimated_price, 500, "estimated price should be equal to 500")
+>>>>>>> 5609701789161d5936dad07be7bcf3f79deaf43d
