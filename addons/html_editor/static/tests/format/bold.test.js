@@ -505,3 +505,13 @@ test("Should properly apply bold format if closest element is bold but not close
         )
     );
 });
+
+test("Should remove bold on protected element", async () => {
+    await testEditor({
+        contentBefore:
+            '<p>[<strong>a<span class="o-contenteditable-false" data-oe-protected="true" contenteditable="false">protected</span>b</strong>]</p>',
+        stepFunction: bold,
+        contentAfter:
+            '<p>[a<span class="o-contenteditable-false" data-oe-protected="true" contenteditable="false">protected</span>b]</p>',
+    });
+});
