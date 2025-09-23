@@ -1,6 +1,6 @@
 import re
 import warnings
-from collections.abc import Reversible
+from collections.abc import Iterable, Reversible
 from collections.abc import Set as AbstractSet
 
 import dateutil.relativedelta
@@ -180,6 +180,29 @@ class OriginIds(Reversible):
                 yield id_
 
 
+class ConcatIds(Reversible):
+    """ A reversible iterable for the concatenation or union of recordsets.
+    The constructor takes the `_prefetch_ids` of the recordsets in the union.
+    """
+    __slots__ = ('_prefetches',)
+
+    def __init__(self, prefetches: Iterable[Reversible]):
+        # flatten out prefetches to avoid a recursion error when iterating
+        result = []
+        for it in prefetches:
+            result.extend(it._prefetches) if isinstance(it, ConcatIds) else result.append(it)
+        self._prefetches = tuple(result)
+
+    def __iter__(self):
+        for it in self._prefetches:
+            yield from it
+
+    def __reversed__(self):
+        for it in reversed(self._prefetches):
+            yield from reversed(it)
+
+
 class Prefetch:
     relational = PrefetchRelational
     origin = OriginIds
+    concat = ConcatIds
