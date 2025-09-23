@@ -12,7 +12,7 @@ export class VerticalAlignmentOptionPlugin extends Plugin {
             withSequence(VERTICAL_ALIGNMENT, {
                 OptionComponent: VerticalAlignmentOption,
                 selector:
-                    ".s_text_image, .s_image_text, .s_three_columns, .s_showcase, .s_numbers, .s_faq_collapse, .s_references, .s_accordion_image, .s_shape_image, .s_reviews_wall",
+                    ".s_text_image, .s_image_text, .s_three_columns, .s_showcase, .s_numbers, .s_faq_collapse, .s_references, .s_accordion_image, .s_shape_image, .s_reviews_wall, .s_key_images, .s_cards_soft, .s_cards_grid",
                 applyTo: ".row",
                 props: {
                     level: 1,
@@ -24,6 +24,47 @@ export class VerticalAlignmentOptionPlugin extends Plugin {
             SetVerticalAlignmentAction,
         },
     };
+
+    setup() {
+        this.upgradeContainers();
+    }
+
+    // TODO: Remove once data-vxml="number" snippet comparison is restored.
+    upgradeContainers() {
+        // Upgrade legacy card snippets for visual consistency on new versions.
+        const allCards = this.document.querySelectorAll(
+            ".s_cards_soft .s_card, .s_cards_grid .s_card"
+        );
+
+        for (const cardEl of allCards) {
+            const rowEl = cardEl.closest(".row");
+
+            // Preserve top alignment for cards that originally lacked h-100
+            if (
+                !cardEl.classList.contains("h-100") &&
+                rowEl &&
+                !rowEl.classList.contains("align-items-start")
+            ) {
+                rowEl.classList.add("align-items-start");
+            }
+
+            // Ensure each card body stretches fully
+            cardEl.classList.add("h-100");
+
+            // Additional handling for .s_cards_grid
+            if (cardEl.closest(".s_cards_grid")) {
+                const colAncestor = cardEl.closest("[class*='col-']");
+                if (colAncestor) {
+                    colAncestor.classList.add("d-flex", "flex-column");
+                }
+
+                const cardImg = cardEl.querySelector(".o_card_img, img");
+                if (cardImg) {
+                    cardImg.classList.add("object-fit-cover");
+                }
+            }
+        }
+    }
 }
 
 export class SetVerticalAlignmentAction extends ClassAction {
