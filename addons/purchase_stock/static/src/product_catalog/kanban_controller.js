@@ -70,13 +70,19 @@ export class PurchaseSuggestCatalogKanbanController extends ProductCatalogKanban
 
     /** Method to add all suggestions to purchase order */
     async onAddAll() {
-        await this.model.orm.call(
+        const sm = this.env.searchModel;
+        const { sectionId } = sm.selectedSection;
+        const lineCountChange = await this.model.orm.call(
             "purchase.order",
             "action_purchase_order_suggest",
-            [this._baseContext["order_id"]],
+            [this._baseContext["product_catalog_order_id"]],
             { context: this._editSuggestContext() }
         );
         this._toggleSuggestFilters(true);
+        this.env.searchModel.trigger("section-line-count-change", {
+            sectionId: sectionId,
+            lineCountChange: lineCountChange,
+        });
     }
 
     toggleSuggest() {
@@ -125,6 +131,7 @@ export class PurchaseSuggestCatalogKanbanController extends ProductCatalogKanban
             suggest_days: this.state.numberOfDays,
             suggest_percent: this.state.percentFactor,
             warehouse_id: this.state.warehouse_id,
+            sectionId: this.env.searchModel.selectedSection.sectionId ?? false,
         };
         return editSuggestContext(this._baseContext, this.state.suggestToggle.isOn, suggestCtx);
     }
