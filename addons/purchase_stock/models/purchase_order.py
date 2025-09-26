@@ -133,17 +133,16 @@ class PurchaseOrder(models.Model):
         (eg. number_of_days) to partner table. """
         self.ensure_one()
         ctx = self.env.context
-        domain = [('type', '=', 'consu')]
-        if ctx.get("domain"):
-            domain = fields.Domain.AND([domain, ctx.get("domain")])
-
-        products = self.env['product.product'].search(domain)
-
         self.partner_id.write({
             'suggest_days': ctx.get('suggest_days'),
             'suggest_based_on': ctx.get('suggest_based_on'),
             'suggest_percent': ctx.get('suggest_percent'),
         })
+
+        domain = [('type', '=', 'consu')]
+        if ctx.get("suggest_domain"):
+            domain = fields.Domain.AND([domain, ctx.get("suggest_domain")])
+        products = self.env['product.product'].search(domain)
 
         po_lines_commands = []
         for product in products:
