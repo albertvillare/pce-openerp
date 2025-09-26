@@ -1103,12 +1103,15 @@ class StockQuant(models.Model):
         self._update_available_quantity(product_id, location_id, reserved_quantity=quantity, lot_id=lot_id, package_id=package_id, owner_id=owner_id)
 
     @api.model
-    def _unlink_zero_quants(self):
-        """ _update_available_quantity may leave quants with no
-        quantity and no reserved_quantity. It used to directly unlink
-        these zero quants but this proved to hurt the performance as
-        this method is often called in batch and each unlink invalidate
-        the cache. We defer the calls to unlink in this method.
+    def _unlink_zero_quants(self, from_cron=False):
+        """ _update_available_quantity may leave quants with no quantity
+        and no reserved_quantity. It used to directly unlink these zero quants
+        but this proved to hurt the performance as _update_available_quantity
+        is often called in batch and each unlink invalidates the cache.
+
+        This method finds all these 0 quants and unlinks them.
+
+        :param from_cron: Use to commit in batch of 1000s
         """
         precision_digits = max(6, self.sudo().env.ref('uom.decimal_product_uom').digits * 2)
         # Use a select instead of ORM search for UoM robustness.
@@ -1118,12 +1121,25 @@ class StockQuant(models.Model):
                                                      AND user_id IS NULL;"""
         params = (precision_digits, precision_digits, precision_digits)
         self.env.cr.execute(query, params)
-        quants = self.env['stock.quant'].browse([quant['id'] for quant in self.env.cr.dictfetchall()])
-        quants.sudo().unlink()
+        quants = self.browse([quant['id'] for quant in self.env.cr.dictfetchall()])
+        if from_cron:
+            self.env['ir.cron']._commit_progress(remaining=len(quants))
+            for quants_to_unlink in split_every(1000, quants):
+                # Could be out of sync after first batch but okay
+                quants_to_unlink.sudo().unlink()
+                self.env['ir.cron']._commit_progress(processed=len(quants_to_unlink))
+        else:
+            quants.sudo().unlink()
 
     @api.model
-    def _clean_reservations(self):
-        reserved_quants = self.env['stock.quant']._read_group(
+    def _clean_reservations(self, from_cron=False):
+        """ Unreserve stock from locations where reservation don't make sense
+            (eg. customer), and update / create quants reservations from the aggregate
+            move_lines for product/location/lot/package/owner combinations.
+
+            :param from_cron: Use to commit in batch of 1000s
+        """
+        reserved_quants = self._read_group(
             [('reserved_quantity', '!=', 0)],
             ['product_id', 'location_id', 'lot_id', 'package_id', 'owner_id'],
             ['reserved_quantity:sum', 'id:recordset'],
@@ -1141,20 +1157,38 @@ class StockQuant(models.Model):
             (product, location, lot, package, owner): reserved_quantity
             for product, location, lot, package, owner, reserved_quantity in reserved_move_lines
         }
+        to_adjust = []
         for product, location, lot, package, owner, reserved_quantity, quants in reserved_quants:
-            ml_reserved_qty = reserved_move_lines.get((product, location, lot, package, owner), 0)
-            if location.should_bypass_reservation():
-                quants._update_reserved_quantity(product, location, -reserved_quantity, lot_id=lot, package_id=package, owner_id=owner)
-            elif product.uom_id.compare(reserved_quantity, ml_reserved_qty) != 0:
-                quants._update_reserved_quantity(product, location, ml_reserved_qty - reserved_quantity, lot_id=lot, package_id=package, owner_id=owner)
-            if ml_reserved_qty:
-                del reserved_move_lines[(product, location, lot, package, owner)]
+            if location.should_bypass_reservation():  # unreserve from non reservable locations
+                to_adjust.append((product, location, -reserved_quantity, lot, package, owner))
+                continue
+            # Adjust reservation for diverging quants and move_line
+            ml_reserved_qty = reserved_move_lines.pop((product, location, lot, package, owner), 0)
+            if product.uom_id.compare(reserved_quantity, ml_reserved_qty) != 0:
+                to_adjust.append((product, location, ml_reserved_qty - reserved_quantity, lot, package, owner))
 
+        # Finally create quants for move lines that have no quants (not popped from dict above)
         for (product, location, lot, package, owner), reserved_quantity in reserved_move_lines.items():
             if location.should_bypass_reservation():
                 continue
             else:
-                self.env['stock.quant']._update_reserved_quantity(product, location, reserved_quantity, lot_id=lot, package_id=package, owner_id=owner)
+                to_adjust.append((product, location, reserved_quantity, lot, package, owner))
+
+        if not from_cron:
+            for product, location, reserved_quantity, lot, package, owner in to_adjust:
+                self._update_reserved_quantity(
+                    product, location, reserved_quantity, lot_id=lot, package_id=package, owner_id=owner
+                )
+            return
+
+        self.env['ir.cron']._commit_progress(remaining=len(to_adjust))
+        for quants_chunk in split_every(1000, to_adjust):
+            for product, location, reserved_quantity, lot, package, owner in quants_chunk:
+                # Could be out of sync after first batch but okay
+                self._update_reserved_quantity(
+                    product, location, reserved_quantity, lot_id=lot, package_id=package, owner_id=owner
+                )
+            self.env['ir.cron']._commit_progress(processed=len(quants_chunk))
 
     @api.model
     def _merge_quants(self):
