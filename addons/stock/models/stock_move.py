@@ -2407,7 +2407,7 @@ Please change the quantity done or the rounding precision in your settings.""",
     def _run_scheduler_reservations(self, from_cron=False):
         """ Assign stock reservations to confirmed or partially available moves,
             processing them in order of reservation date and priority.
-            :param commit_progress: Use to commit in batch of 1000s
+            :param from_cron: Used to commit in batch of 1000s
         """
         domain = self._get_moves_to_assign_domain(False)
         all_moves_to_assign = self.search(domain, limit=None, order='reservation_date, priority desc, date asc, id asc')
