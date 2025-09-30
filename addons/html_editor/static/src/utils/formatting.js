@@ -134,7 +134,10 @@ export const formatsSpecs = {
             node.style.removeProperty("font-size");
             node.classList.add(props.className);
         },
-        removeStyle: (node) => removeClass(node, ...FONT_SIZE_CLASSES, ...TEXT_STYLE_CLASSES),
+        removeStyle: (node) => {
+            removeStyle(node, "font-size");
+            removeClass(node, ...FONT_SIZE_CLASSES, ...TEXT_STYLE_CLASSES);
+        },
     },
     switchDirection: {
         isFormatted: (node, props) => isDirectionSwitched(node, props.editable),
