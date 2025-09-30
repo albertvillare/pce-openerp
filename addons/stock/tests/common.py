@@ -48,6 +48,12 @@ class TestStockCommon(ProductVariantsCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.company = cls.env['res.company'].create({
+            'name': 'Stock Tests Company',
+        })
+        # Some models use env.company in various methods, so we make sure they will find the stock company
+        cls.env = cls.env(context=dict(cls.env.context, allowed_company_ids=[cls.company.id]))
+        cls.env.ref('base.user_admin').company_ids |= cls.company
 
         # Product environment related data
         cls.uom_dunit = cls.env['uom.uom'].create({
@@ -78,7 +84,6 @@ class TestStockCommon(ProductVariantsCommon):
         cls.MoveObj = cls.env['stock.move']
         cls.LotObj = cls.env['stock.lot']
         cls.StockLocationObj = cls.env['stock.location']
-
         # Warehouses
         cls.warehouse_1 = cls.env['stock.warehouse'].create({
             'name': 'Base Warehouse',
@@ -86,6 +91,7 @@ class TestStockCommon(ProductVariantsCommon):
             'delivery_steps': 'ship_only',
             'code': 'BWH',
             'sequence': 5,
+            'company_id': cls.company.id,
         })
         cls.route_mto = cls.warehouse_1.mto_pull_id.route_id
         cls.route_mto.rule_ids.procure_method = "make_to_order"
@@ -105,9 +111,11 @@ class TestStockCommon(ProductVariantsCommon):
         cls.shelf_1, cls.shelf_2 = cls.StockLocationObj.create([{
             'name': 'Shelf 1',
             'location_id': cls.stock_location.id,
+            'company_id': cls.company.id,
         }, {
             'name': 'Shelf 2',
             'location_id': cls.stock_location.id,
+            'company_id': cls.company.id,
         }])
 
         pack_location = cls.warehouse_1.wh_pack_stock_loc_id
@@ -159,6 +167,7 @@ class TestStockCommon(ProductVariantsCommon):
             email='p.p@example.com',
             notification_type='inbox',
             groups='stock.group_stock_user',
+            company_id=cls.company.id,
         )
         cls.user_stock_manager = mail_new_test_user(
             cls.env,
@@ -167,6 +176,7 @@ class TestStockCommon(ProductVariantsCommon):
             email='j.j@example.com',
             notification_type='inbox',
             groups='stock.group_stock_manager',
+            company_id=cls.company.id,
         )
 
         # Partner

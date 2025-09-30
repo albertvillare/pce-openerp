@@ -19,13 +19,7 @@ class TestMultistepManufacturingWarehouse(TestMrpCommon):
         cls.env.user.group_ids += cls.env.ref('stock.group_adv_location')
         # Required for `product_id` to be visible in the view
         cls.env.user.group_ids += cls.env.ref('product.group_product_variant')
-        # Create warehouse
-        warehouse_form = Form(cls.env['stock.warehouse'])
-        warehouse_form.name = 'Test Warehouse'
-        warehouse_form.code = 'TWH'
-        cls.warehouse = warehouse_form.save()
-
-        cls.uom_unit = cls.env.ref('uom.product_uom_unit')
+        cls.warehouse = cls.warehouse_1
 
         # Create manufactured product
         product_form = Form(cls.env['product.product'])
@@ -46,6 +40,7 @@ class TestMultistepManufacturingWarehouse(TestMrpCommon):
 
         # Create bom for manufactured product
         bom_product_form = Form(cls.env['mrp.bom'])
+        bom_product_form.company_id = cls.company
         bom_product_form.product_id = cls.finished_product
         bom_product_form.product_tmpl_id = cls.finished_product.product_tmpl_id
         bom_product_form.product_qty = 1.0

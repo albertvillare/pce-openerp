@@ -37,6 +37,7 @@ class TestSaleMrpLeadTime(TestStockCommon):
             bom.product_tmpl_id = cls.product_1.product_tmpl_id
             bom.product_qty = 2
             bom.produce_delay = 5.0
+            bom.company_id = cls.company
             with bom.bom_line_ids.new() as line:
                 line.product_id = cls.product_2
                 line.product_qty = 4
@@ -45,6 +46,7 @@ class TestSaleMrpLeadTime(TestStockCommon):
             'name': 'Warehouse 3 steps',
             'code': '3S',
             'delivery_steps': 'pick_pack_ship',
+            'company_id': cls.company.id,
         })
         delivery_route_3 = cls.warehouse_3_steps_pull.delivery_route_id
         delivery_route_3.rule_ids[0].write({
@@ -61,10 +63,8 @@ class TestSaleMrpLeadTime(TestStockCommon):
             and Customer Lead Time and also set company's Manufacturing Lead Time
             and Sales Safety Days."""
 
-        company = self.env.ref('base.main_company')
-
         # Update company with Manufacturing Lead Time and Sales Safety Days
-        company.security_lead = 3
+        self.company.security_lead = 3
 
         # Create sale order of product_1
         order_form = Form(self.env['sale.order'])
@@ -82,7 +82,7 @@ class TestSaleMrpLeadTime(TestStockCommon):
 
         # Check schedule date of picking
         deadline_picking = fields.Datetime.from_string(order.date_order) + timedelta(days=self.product_1.sale_delay)
-        out_date = deadline_picking - timedelta(days=company.security_lead)
+        out_date = deadline_picking - timedelta(days=self.company.security_lead)
         self.assertAlmostEqual(
             order.picking_ids[0].scheduled_date, out_date,
             delta=timedelta(seconds=1),

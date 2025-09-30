@@ -34,7 +34,11 @@ class PurchaseTestCommon(TestStockCommon):
         cls.product_1.write({
             'is_storable': True,
             'route_ids': [Command.set([cls.route_buy.id, cls.route_mto.id])],
-            'seller_ids': [Command.create({'partner_id': cls.partner_1.id, 'delay': 5})],
+            'seller_ids': [Command.create({
+                'partner_id': cls.partner_1.id,
+                'delay': 5,
+                'company_id': cls.company.id,
+            })],
             'categ_id': cls.categ_id,
         })
 
@@ -42,19 +46,27 @@ class PurchaseTestCommon(TestStockCommon):
             'name': 'T-shirt',
             'description': 'Internal Notes',
             'route_ids': [Command.set([cls.route_buy.id, cls.route_mto.id])],
-            'seller_ids': [Command.create({'partner_id': cls.partner_1.id, 'delay': 5})]
+            'seller_ids': [Command.create({
+                'partner_id': cls.partner_1.id,
+                'delay': 5,
+                'company_id': cls.company.id,
+            })]
         })
 
         # Update product_2 with type, route and Delivery Lead Time
         cls.product_2.write({
             'is_storable': True,
             'route_ids': [Command.set([cls.route_buy.id, cls.route_mto.id])],
-            'seller_ids': [Command.create({'partner_id': cls.partner_1.id, 'delay': 2})],
+            'seller_ids': [Command.create({
+                'partner_id': cls.partner_1.id,
+                'delay': 2,
+                'company_id': cls.company.id,
+            })],
             'categ_id': cls.categ_id,
         })
 
         cls.res_users_purchase_user = cls.env['res.users'].create({
-            'company_id': cls.env.ref('base.main_company').id,
+            'company_ids': [cls.env.ref('base.main_company').id, cls.company.id],
             'name': "Purchase User",
             'login': "pu",
             'email': "purchaseuser@yourcompany.com",
@@ -69,10 +81,12 @@ class PurchaseTestCommon(TestStockCommon):
                 'partner_id': cls.partner_1.id,
                 'product_uom_id': cls.env.ref('uom.product_uom_unit').id,
                 'price': 1.0,
+                'company_id': cls.company.id,
             }), Command.create({
                 'partner_id': cls.partner_1.id,
                 'product_uom_id': cls.env.ref('uom.product_uom_pack_6').id,
                 'price': 5.0,
                 'min_qty': 2,
+                'company_id': cls.company.id,
             })]
         })

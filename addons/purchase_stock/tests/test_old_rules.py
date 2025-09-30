@@ -41,6 +41,7 @@ class TestPurchaseOldRules(PurchaseTestCommon):
             'seller_ids': [Command.create({
                 'partner_id': cls.customer.id,
                 'price': 100.0,
+                'company_id': cls.company.id,
             })],
         })
 
@@ -51,6 +52,7 @@ class TestPurchaseOldRules(PurchaseTestCommon):
             'code': '3S',
             'reception_steps': 'three_steps',
             'delivery_steps': 'pick_pack_ship',
+            'company_id': cls.company.id,
         })
         delivery_route_3 = cls.warehouse_3_steps.delivery_route_id
         delivery_route_3.rule_ids[0].location_dest_id = delivery_route_3.rule_ids[1].location_src_id.id
@@ -72,6 +74,7 @@ class TestPurchaseOldRules(PurchaseTestCommon):
             'code': '2S',
             'reception_steps': 'two_steps',
             'delivery_steps': 'pick_ship',
+            'company_id': cls.company.id,
         })
         delivery_route_2 = cls.warehouse_2_steps.delivery_route_id
         delivery_route_2.rule_ids[0].location_dest_id = delivery_route_2.rule_ids[1].location_src_id.id

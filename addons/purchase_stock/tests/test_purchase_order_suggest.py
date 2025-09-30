@@ -25,6 +25,7 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
             'partner_id': cls.partner_1.id,
             'price': 100,
             'product_id': cls.product_1.id,
+            'company_id': cls.company.id,
         }])
 
     def assertEstimatedPrice(self, po, price, based_on='30_days', days=30, factor=100, warehouse=False, domain=[]):
@@ -447,7 +448,11 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
 
     def test_purchase_order_suggest_quantities_multiwarehouse(self):
         """ Ensure the product's qty demand is correctly computed for the right warehouse."""
-        main_warehouse = self.env.ref('stock.warehouse0')
+        main_warehouse = self.env['stock.warehouse'].create({
+            'name': 'Main Warehouse',
+            'code': 'MWH',
+            'company_id': self.company.id,
+        })
 
         date = fields.Datetime.now() - relativedelta(days=15)
         self.env['stock.quant']._update_available_quantity(self.product_1, main_warehouse.lot_stock_id, 5)
@@ -609,6 +614,7 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
             'min_qty': 1,
             'price': 20,
             'product_id': test_product.id,
+            'company_id': self.company.id,
         }])
 
         # Create and confirm a move yesterday (used to check monthly_demand/suggest)
@@ -627,10 +633,18 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
             [(test_product, 100)], date=today + relativedelta(days=20), to_validate=False
         )
         # Create a move yesterday on another warehouse
-        other_warehouse = self.env.ref('stock.warehouse0')
+        other_warehouse = self.env['stock.warehouse'].create({
+            'name': 'Other Warehouse',
+            'code': 'OWH',
+            'company_id': self.company.id,
+        })
+
         self.env['stock.quant']._update_available_quantity(test_product, other_warehouse.lot_stock_id, 1)
         self._create_and_process_delivery_at_date(
             [(test_product, 1)], date=today - relativedelta(days=1), warehouse=other_warehouse
         )
         # TODO fix not working on local with Debug & without step_delay (maybe due to xml Math.round)
-        self.start_tour('/odoo/purchase', "test_purchase_order_suggest_search_panel_ux", login='admin')
+        self.start_tour(
+            '/odoo/purchase', "test_purchase_order_suggest_search_panel_ux", login='admin',
+            cookies={"cids": f"{self.company.id}"},
+        )

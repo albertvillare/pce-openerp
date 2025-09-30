@@ -40,12 +40,14 @@ class TestMrpCommon(TestStockCommon):
             'product_qty': 1.0,
             'type': 'normal',
             'consumption': consumption if consumption else 'flexible',
+            'company_id': cls.company.id,
             'bom_line_ids': [
                 Command.create({'product_id': product_to_use_2.id, 'product_qty': qty_base_2}),
                 Command.create({'product_id': product_to_use_1.id, 'product_qty': qty_base_1}),
             ],
         })
         mo_form = Form(cls.env['mrp.production'])
+        mo_form.company_id = cls.company
         mo_form.product_id = product_to_build
         if picking_type_id:
             mo_form.picking_type_id = picking_type_id
@@ -108,6 +110,7 @@ class TestMrpCommon(TestStockCommon):
             email='h.h@example.com',
             notification_type='inbox',
             groups='mrp.group_mrp_user, stock.group_stock_user, mrp.group_mrp_byproducts, uom.group_uom',
+            company_id=cls.company.id,
         )
         cls.user_mrp_manager = mail_new_test_user(
             cls.env,
@@ -116,6 +119,7 @@ class TestMrpCommon(TestStockCommon):
             email='g.g@example.com',
             notification_type='inbox',
             groups='mrp.group_mrp_manager, stock.group_stock_user, mrp.group_mrp_byproducts, uom.group_uom',
+            company_id=cls.company.id,
         )
         # Both groups below are required to make fields `product_uom_id` and
         # `workorder_ids` to be visible in the view of `mrp.production`. The
@@ -132,16 +136,22 @@ class TestMrpCommon(TestStockCommon):
                 'time_start': 10,
                 'time_stop': 5,
                 'time_efficiency': 80,
+                'company_id': cls.company.id,
+                'resource_calendar_id': cls.company.resource_calendar_id.id,
             }, {
                 'name': 'Simple Workcenter',
                 'time_start': 0,
                 'time_stop': 0,
                 'time_efficiency': 100,
+                'company_id': cls.company.id,
+                'resource_calendar_id': cls.company.resource_calendar_id.id,
             }, {
                 'name': 'Double Workcenter',
                 'time_start': 0,
                 'time_stop': 0,
                 'time_efficiency': 100,
+                'company_id': cls.company.id,
+                'resource_calendar_id': cls.company.resource_calendar_id.id,
             }
         ])
         for (workcenter, default_capacity) in [(cls.workcenter_1, 2), (cls.workcenter_2, 1), (cls.workcenter_3, 2)]:
@@ -158,6 +168,7 @@ class TestMrpCommon(TestStockCommon):
             'product_uom_id': cls.uom_unit.id,
             'product_qty': 4.0,
             'consumption': 'flexible',
+            'company_id': cls.company.id,
             'operation_ids': [
             ],
             'type': 'normal',
@@ -171,6 +182,7 @@ class TestMrpCommon(TestStockCommon):
             'product_uom_id': cls.product_5.uom_id.id,
             'consumption': 'flexible',
             'product_qty': 1.0,
+            'company_id': cls.company.id,
             'operation_ids': [
                 Command.create({'name': 'Gift Wrap Maching', 'workcenter_id': cls.workcenter_1.id, 'time_cycle': 15, 'sequence': 1}),
             ],
@@ -187,6 +199,7 @@ class TestMrpCommon(TestStockCommon):
             'ready_to_produce': 'asap',
             'consumption': 'flexible',
             'product_qty': 2.0,
+            'company_id': cls.company.id,
             'operation_ids': [
                 Command.create({'name': 'Cutting Machine', 'workcenter_id': cls.workcenter_1.id, 'time_cycle': 12, 'sequence': 1}),
                 Command.create({'name': 'Weld Machine', 'workcenter_id': cls.workcenter_1.id, 'time_cycle': 18, 'sequence': 2}),
@@ -202,6 +215,7 @@ class TestMrpCommon(TestStockCommon):
             'product_tmpl_id': cls.product_6.product_tmpl_id.id,
             'consumption': 'flexible',
             'product_qty': 1.0,
+            'company_id': cls.company.id,
             'operation_ids': [Command.create({
                 'name': 'Rub it gently with a cloth',
                 'workcenter_id': cls.workcenter_2.id,
@@ -218,6 +232,7 @@ class TestMrpCommon(TestStockCommon):
             'product_tmpl_id': cls.product_6.product_tmpl_id.id,
             'consumption': 'flexible',
             'product_qty': 1.0,
+            'company_id': cls.company.id,
             'operation_ids': [Command.create({
                 'name': 'Rub it gently with a cloth two at once',
                 'workcenter_id': cls.workcenter_3.id,
@@ -234,6 +249,7 @@ class TestMrpCommon(TestStockCommon):
             'product_tmpl_id': cls.product_6.product_tmpl_id.id,
             'consumption': 'flexible',
             'product_qty': 1.0,
+            'company_id': cls.company.id,
             'operation_ids': [Command.create({
                 'name': 'Rub it gently with a cloth two at once',
                 'workcenter_id': cls.workcenter_3.id,
@@ -257,6 +273,7 @@ class TestMrpCommon(TestStockCommon):
                 "product_qty": 1,
                 "type": "phantom",
                 "product_uom_id": cls.uom_unit.id,
+                "company_id": cls.company.id,
                 "bom_line_ids": [
                     Command.create({
                         "product_id": c.id,

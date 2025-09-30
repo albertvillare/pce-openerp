@@ -8,10 +8,6 @@ from odoo.addons.purchase_stock.tests.common import PurchaseTestCommon
 @tagged('post_install', '-at_install')
 class TestRepairPurchaseFlow(PurchaseTestCommon):
 
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-
     def test_repair_with_purchase_mto_link(self):
         """
         Test the integration between a repair order and a purchase order (MTO)
@@ -36,6 +32,7 @@ class TestRepairPurchaseFlow(PurchaseTestCommon):
                     'partner_id': seller.id,
                     'min_qty': 1,
                     'price': 150,
+                    'company_id': self.company.id,
                 }),
             ],
         })

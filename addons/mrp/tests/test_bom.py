@@ -2286,10 +2286,9 @@ class TestBoM(TestMrpCommon):
         This test checks the behaviour of updating the BoM associated with a routing workcenter,
         It verifies that the link between the BOM lines and the operation is correctly deleted.
         """
-        resource_calendar_std_id = self.env.ref('resource.resource_calendar_std').id
         mrp_workcenter_1 = self.env['mrp.workcenter'].create({
             'name': 'Drill Station 1',
-            'resource_calendar_id': resource_calendar_std_id,
+            'resource_calendar_id': self.company.resource_calendar_id.id,
         })
         p1, c1, c2, byproduct = self.make_prods(4)
         bom = self.env['mrp.bom'].create({
