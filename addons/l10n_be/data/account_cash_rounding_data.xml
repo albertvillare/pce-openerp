@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <record id="cash_rounding_be_05" model="account.cash.rounding">
+            <field name="name">Round to 0.05</field>
+            <field name="rounding">0.05</field>
+            <field name="strategy">add_invoice_line</field>
+            <field name="rounding_method">HALF-UP</field>
+        </record>
+    </data>
+</odoo>

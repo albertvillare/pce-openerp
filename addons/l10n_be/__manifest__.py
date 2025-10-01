@@ -45,6 +45,7 @@ Wizards provided by this module:
     'auto_install': ['account'],
     'data': [
         'data/account_tax_report_data.xml',
+        'data/account_cash_rounding_data.xml',
         'data/l10n_be_sequence_data.xml',
         'data/menuitem_data.xml',
     ],
