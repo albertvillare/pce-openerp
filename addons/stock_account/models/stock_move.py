@@ -222,12 +222,11 @@ class StockMove(models.Model):
         lots_to_recompute = set()
 
         for move in self:
-            # Incoming moves
+            # Incoming & Dropship moves
             if move.is_dropship or move.is_in:
                 products_to_recompute.add(move.product_id.id)
                 if move.product_id.lot_valuated:
                     lots_to_recompute.update(move.move_line_ids.lot_id.ids)
-            if move.is_in:
                 move.value = move.sudo()._get_value()
                 continue
             # Outgoing moves
