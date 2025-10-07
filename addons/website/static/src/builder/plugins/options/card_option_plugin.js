@@ -4,10 +4,11 @@ import { CardOption } from "./card_option";
 import { CARD_PARENT_HANDLERS } from "@website/builder/plugins/options/utils";
 import { WebsiteBackgroundOption } from "./background_option";
 import { CarouselCardsItemOption } from "./carousel_cards_item_option";
+import { CarouselMultipleItemOption } from "./carousel_multiple_item_option";
 
 class CardOptionPlugin extends Plugin {
     static id = "cardOption";
-    cardSelector = ".s_card";
+    cardSelector = ".s_card:not(.s_carousel_multiple_card)";
     cardExclude = `div:is(${CARD_PARENT_HANDLERS}) > .s_card`;
     cardDisableWidthApplyTo = ":scope > .s_card:not(.s_carousel_cards_card)";
     websiteBgApplyTo = ":scope > .s_carousel_cards_card";
@@ -41,6 +42,14 @@ class CardOptionPlugin extends Plugin {
                 OptionComponent: CarouselCardsItemOption,
                 selector: ".s_carousel_cards_item",
                 applyTo: ":scope > .s_carousel_cards_card",
+            },
+            {
+                OptionComponent: CarouselMultipleItemOption,
+                selector: ".s_carousel_multiple_item",
+                applyTo: ":scope > .s_carousel_multiple_card",
+                props: {
+                    disableWidth: true,
+                },
             },
         ],
         mark_color_level_selector_params: [
