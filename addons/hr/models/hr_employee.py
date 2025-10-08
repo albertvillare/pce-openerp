@@ -1573,6 +1573,22 @@ We can redirect you to the public employee list."""
             return
         convert.convert_file(self.env, 'hr', 'data/scenarios/hr_scenario.xml', None, mode='init')
 
+    @api.model
+    def _get_admin_employee(self):
+        """ Get `hr.employee_admin` or create it if it doesn't exist (singleton). """
+        admin_employee = self.env.ref('hr.employee_admin', raise_if_not_found=False)
+        if admin_employee:
+            return admin_employee
+
+        return self.env['hr.employee'].create({
+            'name': 'Mitchell Admin',
+            'user_id': self.env.ref('base.user_admin').id,
+            'department_id': self.env.ref('hr.dep_administration').id,
+            'address_id': self.env.ref('base.main_partner').id,
+            'structure_type_id': self.env.ref('hr.structure_type_employee').id,
+            'company_id': self.env.ref('base.main_company').id,
+        })
+
     # ---------------------------------------------------------
     # Business Methods
     # ---------------------------------------------------------

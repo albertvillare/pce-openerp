@@ -16,6 +16,8 @@ class BaseTestUi(AccountTestMockOnlineSyncCommon):
         self.env.ref('base.user_admin').write({
             'email': 'mitchell.admin@example.com',
         })
+        self.admin_employee = self.env['hr.employee']._get_admin_employee()
+
         # Enable Buy and Manufacture routes to be selectable on the product form.
         self.env.ref('purchase_stock.route_warehouse0_buy').write({
             'product_selectable': True,
