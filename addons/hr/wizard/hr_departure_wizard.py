@@ -43,11 +43,8 @@ class HrDepartureWizard(models.TransientModel):
         string="Departure Date",
         default=_get_default_departure_date,
         required=True)
-    action_at = fields.Selection([
-        ('departure_date', 'Departure Date'),
-        ('other', 'Other Date'),
-    ], default='departure_date', required=True)
-    action_other_date = fields.Date()
+    action_at_departure = fields.Boolean(string="Action at", default=True)
+    action_other_date = fields.Date(string="Apply date")
     is_user_employee = fields.Boolean(
         compute='_compute_is_user_employee',
         export_string_translation=False,
@@ -87,22 +84,20 @@ class HrDepartureWizard(models.TransientModel):
         for departure in self:
             departure.has_selected_actions = any(departure[field] for field in action_fields)
 
-    @api.depends('action_at', 'departure_date', 'action_other_date')
+    @api.depends('action_at_departure', 'departure_date', 'action_other_date')
     def _compute_apply_immediately(self):
         today = fields.Date.today()
         for departure in self:
-            if departure.action_at == "departure_date":
+            if departure.action_at_departure:
                 departure.apply_immediately = departure.departure_date <= today
-            elif departure.action_at == "other":
-                departure.apply_immediately = not departure.action_other_date or departure.action_other_date <= today
             else:
-                departure.apply_immediately = False
+                departure.apply_immediately = not departure.action_other_date or departure.action_other_date <= today
 
-    @api.depends('action_at', 'departure_date', 'action_other_date')
+    @api.depends('action_at_departure', 'departure_date', 'action_other_date')
     def _compute_apply_date(self):
         today = fields.Date.today()
         for departure in self:
-            if departure.action_at == 'departure_date':
+            if departure.action_at_departure:
                 departure.apply_date = max(departure.departure_date, today)
             else:
                 departure.apply_date = departure.action_other_date or today
@@ -115,25 +110,26 @@ class HrDepartureWizard(models.TransientModel):
 
     def _get_departure_values(self):
         res = []
-        default_vals = {
-            'departure_reason_id': self.departure_reason_id.id,
-            'departure_description': self.departure_description,
-            'departure_date': self.departure_date,
-            'action_at': self.action_at,
-            'action_other_date': self.action_other_date,
-            'apply_date': self.apply_date,
-        }
-        for field in self._get_action_fields():
-            default_vals[field] = self[field]
-        for employee in self.employee_ids:
-            res.append({
-                **default_vals,
-                'employee_id': employee.id,
-            })
+        action_fields = self._get_action_fields()
+        for wizard in self:
+            default_vals = {
+                'departure_reason_id': wizard.departure_reason_id.id,
+                'departure_description': wizard.departure_description,
+                'departure_date': wizard.departure_date,
+                'action_at_departure': wizard.action_at_departure,
+                'action_other_date': wizard.action_other_date,
+                'apply_date': wizard.apply_date,
+            }
+            for field in action_fields:
+                default_vals[field] = wizard[field]
+            for employee in wizard.employee_ids:
+                res.append({
+                    **default_vals,
+                    'employee_id': employee.id,
+                })
         return res
 
     def action_register_departure(self):
         self._check_departure_validity()
         departures = self.env['hr.employee.departure'].create(self._get_departure_values())
-        if self.apply_immediately:
-            departures.action_register()
+        departures.filtered(lambda d: d.apply_immediately).action_register()
