@@ -97,7 +97,8 @@ def main(args):
     check_postgres_user()
     report_configuration()
 
-    for db_name in config['db_name']:
+    if len(config['db_name']) == 1:
+        db_name = config['db_name'][0]
         from odoo.service import db  # noqa: PLC0415
         try:
             db._create_empty_database(db_name)
