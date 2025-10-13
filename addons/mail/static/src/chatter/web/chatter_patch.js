@@ -403,6 +403,13 @@ patch(Chatter.prototype, {
         this.load(thread, ["suggestedRecipients"]);
     },
 
+    autoSendAt(scheduledMessage) {
+        if (!this.state.thread.pendingPostScheduledMessages.includes(scheduledMessage.id)) {
+            return;
+        }
+        return scheduledMessage.scheduled_date.minus({ seconds: 5 }).ts;
+    },
+
     async onUploaded(data) {
         await this.attachmentUploader.uploadData(data);
         if (this.props.hasParentReloadOnAttachmentsChanged) {

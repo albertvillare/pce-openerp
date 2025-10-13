@@ -30,6 +30,7 @@ class MailScheduledMessage(models.Model):
     """
     _name = 'mail.scheduled.message'
     _description = 'Scheduled Message'
+    _DEFAULT_POST_DELAY_SECONDS = 15
 
     # content
     subject = fields.Char('Subject')
@@ -163,7 +164,7 @@ class MailScheduledMessage(models.Model):
     def post_message(self):
         self.ensure_one()
         if self.env.is_admin() or self.create_uid.id == self.env.uid:
-            self._post_message()
+            return self._post_message()
         else:
             raise UserError(_("You are not allowed to send this scheduled message"))
 
@@ -182,6 +183,7 @@ class MailScheduledMessage(models.Model):
         """
         notification_parameters_whitelist = self._notification_parameters_whitelist()
         auto_commit = not modules.module.current_test
+        messages_posted = self.env['mail.message']
         for scheduled_message in self:
             message_creator = scheduled_message.create_uid
             try:
@@ -197,6 +199,7 @@ class MailScheduledMessage(models.Model):
                     subtype_xmlid='mail.mt_note' if scheduled_message.is_note else 'mail.mt_comment',
                     **{k: v for k, v in json.loads(scheduled_message.notification_parameters or '{}').items() if k in notification_parameters_whitelist},
                 )
+                messages_posted |= message
                 self._message_created_hook(message)
                 if auto_commit:
                     self.env.cr.commit()
@@ -226,6 +229,7 @@ class MailScheduledMessage(models.Model):
                     if auto_commit:
                         self.env.cr.rollback()
         self.unlink()
+        return messages_posted
 
     # ------------------------------------------------------
     # Business Methods
