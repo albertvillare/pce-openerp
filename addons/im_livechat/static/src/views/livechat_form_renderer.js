@@ -34,6 +34,7 @@ export class LivechatSessionFormRenderer extends FormRenderer {
             model: "discuss.channel",
             id: props.record.resId,
         });
+        this.env.config.setDisplayName(this.thread?.displayName);
     }
 
     redirectToSessions() {
