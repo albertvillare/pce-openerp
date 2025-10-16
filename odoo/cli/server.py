@@ -98,8 +98,8 @@ def main(args):
     report_configuration()
 
     if len(config['db_name']) == 1:
+        from odoo.modules import db  # noqa: PLC0415
         db_name = config['db_name'][0]
-        from odoo.service import db  # noqa: PLC0415
         try:
             db._create_empty_database(db_name)
             config['init']['base'] = True
