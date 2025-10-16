@@ -9,7 +9,7 @@ import {
     useState,
     useSubEnv,
 } from "@odoo/owl";
-import { LazyComponent, loadBundle } from "@web/core/assets";
+import { LazyComponent } from "@web/core/assets";
 import { Deferred } from "@web/core/utils/concurrency";
 import { uniqueId } from "@web/core/utils/functions";
 import { useChildRef, useForwardRefToParent } from "@web/core/utils/hooks";
@@ -20,8 +20,13 @@ import { useThrottleForAnimation } from "@web/core/utils/timing";
 import { closestScrollableY } from "@web/core/utils/scrolling";
 import { _t } from "@web/core/l10n/translation";
 import { localization } from "@web/core/l10n/localization";
+import { loadAssetsWithToggleControls } from "@mail/convert_inline/utils";
 
 const IFRAME_VALUE_SELECTOR = ".o_mass_mailing_value";
+const MASS_MAILING_IFRAME_ASSETS = [
+    "mass_mailing.assets_iframe_style",
+    "mass_mailing.assets_inside_builder_iframe",
+];
 
 export class MassMailingIframe extends Component {
     static template = "mass_mailing.MassMailingIframe";
@@ -63,17 +68,13 @@ export class MassMailingIframe extends Component {
             if (nextProps.showCodeView) {
                 this.state.showFullscreen = false;
             }
+            if (nextProps.withBuilder !== this.props.withBuilder) {
+                this.toggleInsideIframeAssets(nextProps);
+            }
         });
         this.iframeLoaded = new Deferred();
         onMounted(() => {
-            if (this.iframeRef.el.contentDocument.readyState === "complete") {
-                this.setupIframe();
-            } else {
-                // Browsers like Firefox only make iframe document available after dispatching "load"
-                this.iframeRef.el.addEventListener("load", () => this.setupIframe(), {
-                    once: true,
-                });
-            }
+            this.setupIframe();
         });
         if (!this.props.readonly && !this.props.withBuilder) {
             this.editor = new Editor(this.props.config, this.env.services);
@@ -199,7 +200,7 @@ export class MassMailingIframe extends Component {
         }
         const htmlResizeObserver = new ResizeObserver(this.throttledResize);
         this.iframeRef.el.contentDocument.body.classList.add("o_in_iframe");
-        if (this.props.withBuilder) {
+        if (!this.props.readonly && this.props.withBuilder) {
             this.iframeRef.el.contentDocument.body.classList.add("o_mass_mailing_with_builder");
         } else {
             this.iframeRef.el.contentDocument.body.classList.add("bg-white");
@@ -262,14 +263,24 @@ export class MassMailingIframe extends Component {
         );
     }
 
-    async loadIframeAssets() {
-        await Promise.all([
-            loadBundle("mass_mailing.assets_iframe_style", {
-                targetDoc: this.iframeRef.el.contentDocument,
-                css: true,
-                js: false,
-            }),
-        ]);
+    /**
+     * @returns {Object} bundles { bundleName: activatorObject }
+     */
+    loadIframeAssets() {
+        const { bundleControls, onAssetsLoaded } = loadAssetsWithToggleControls(
+            this.iframeRef.el,
+            MASS_MAILING_IFRAME_ASSETS
+        );
+        this.bundleControls = bundleControls;
+        this.toggleInsideIframeAssets(this.props);
+        return onAssetsLoaded;
+    }
+
+    toggleInsideIframeAssets({ withBuilder }) {
+        if (!this.bundleControls) {
+            return;
+        }
+        this.bundleControls["mass_mailing.assets_inside_builder_iframe"].toggle(withBuilder);
     }
 
     onBlur(ev) {
