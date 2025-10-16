@@ -240,6 +240,14 @@ class PosSelfOrderController(http.Controller):
         preset = pos_config.env['pos.preset'].browse(preset_id)
         return preset.get_available_slots()
 
+    @http.route('/pos-self-order/action_send_self_order_receipt_mail', auth='public', type='jsonrpc')
+    def action_send_self_order_receipt_mail(self, access_token, order_id, email, mail_template_id, ticket_image, basic_image):
+        pos_config = self._verify_pos_config(access_token)
+        pos_order = pos_config.env['pos.order'].browse(order_id)
+
+        if pos_order.exists():
+            pos_order.action_send_self_order_receipt(email, mail_template_id, ticket_image, basic_image)
+
     def _get_order_prices(self, lines):
         amount_untaxed = sum(lines.mapped('price_subtotal'))
         amount_total = sum(lines.mapped('price_subtotal_incl'))
