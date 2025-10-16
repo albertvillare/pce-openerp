@@ -26,10 +26,6 @@ class TestAPIKeys(TestTOTPMixin, HttpCase):
         def remove_callback():
             del self.registry['ir.logging'].send_key
 
-        ml = mute_logger('odoo.addons.rpc.controllers.xmlrpc')
-        ml.__enter__()  # noqa: PLC2801
-        self.addCleanup(ml.__exit__)
-
     def test_addremove(self):
         db = get_db_name()
         self.start_tour('/odoo', 'apikeys_tour_setup', login=self.user_test.login)
@@ -37,14 +33,18 @@ class TestAPIKeys(TestTOTPMixin, HttpCase):
 
         [(_, [key], [])] = self.messages
 
-        uid = self.xmlrpc_common.authenticate(db, self.user_test.login, key, {})
-        [r] = self.xmlrpc_object.execute_kw(
-            db, uid, key,
-            'res.users', 'read', [uid, ['login']]
+        res = self.url_open(
+            '/json/2/res.users/read',
+            headers={'Authorization': f'Bearer {key}',
+                     'X-Odoo-Database': db},
+            json={'ids': [self.user_test.uid],
+                  'fields': ['login']},
         )
+        res.raise_for_status()
+        r = res.json()[0]
         self.assertEqual(
             r['login'], self.user_test.login,
-            "the key should be usable as a way to perform RPC calls"
+            "the key should be usable as a way to perform RPC calls",
         )
         self.start_tour('/odoo', 'apikeys_tour_teardown', login=self.user_test.login)
 
@@ -54,5 +54,11 @@ class TestAPIKeys(TestTOTPMixin, HttpCase):
         self.start_tour('/odoo', 'apikeys_tour_setup', login=self.user_test.login)
         self.start_tour('/odoo', 'totp_tour_setup', login=self.user_test.login)
         [(_, [key], [])] = self.messages  # pylint: disable=unbalanced-tuple-unpacking
-        uid = self.xmlrpc_common.authenticate(db, self.user_test.login, key, {})
+
+        res = self.url_open(
+            '/json/2/res.users/context_get',
+            headers={'X-Odoo-Database': db, 'Authorization': f'Bearer {key}'},
+        )
+        res.raise_for_status()
+        uid = res.json()['uid']
         self.assertEqual(uid, self.user_test.id)
