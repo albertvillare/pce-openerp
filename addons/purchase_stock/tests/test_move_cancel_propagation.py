@@ -36,7 +36,6 @@ class TestMoveCancelPropagation(PurchaseTestCommon):
             'location_id': cls.picking_type_out.default_location_src_id.id,
             'location_dest_id': cls.customer_location.id,
             'procure_method': 'make_to_order',
-            'company_id': cls.company.id,
         })
 
     def test_01_cancel_draft_purchase_order_one_steps(self):

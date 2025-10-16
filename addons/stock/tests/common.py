@@ -84,6 +84,7 @@ class TestStockCommon(ProductVariantsCommon):
         cls.MoveObj = cls.env['stock.move']
         cls.LotObj = cls.env['stock.lot']
         cls.StockLocationObj = cls.env['stock.location']
+
         # Warehouses
         cls.warehouse_1 = cls.env['stock.warehouse'].create({
             'name': 'Base Warehouse',
@@ -91,7 +92,6 @@ class TestStockCommon(ProductVariantsCommon):
             'delivery_steps': 'ship_only',
             'code': 'BWH',
             'sequence': 5,
-            'company_id': cls.company.id,
         })
         cls.route_mto = cls.warehouse_1.mto_pull_id.route_id
         cls.route_mto.rule_ids.procure_method = "make_to_order"

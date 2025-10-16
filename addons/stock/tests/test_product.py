@@ -41,9 +41,7 @@ class TestVirtualAvailable(TestStockCommon):
             'product_uom': cls.product_3.uom_id.id,
             'picking_id': cls.picking_out.id,
             'location_id': cls.stock_location.id,
-            'location_dest_id': cls.customer_location.id,
-            'company_id': cls.company.id,
-        })
+            'location_dest_id': cls.customer_location.id})
 
         cls.picking_out_2 = cls.env['stock.picking'].create({
             'state': 'draft',
@@ -55,9 +53,7 @@ class TestVirtualAvailable(TestStockCommon):
             'product_uom': cls.product_3.uom_id.id,
             'picking_id': cls.picking_out_2.id,
             'location_id': cls.stock_location.id,
-            'location_dest_id': cls.customer_location.id,
-            'company_id': cls.company.id,
-        })
+            'location_dest_id': cls.customer_location.id})
 
     def test_without_owner(self):
         self.assertAlmostEqual(40.0, self.product_3.virtual_available)

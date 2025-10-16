@@ -825,7 +825,6 @@ class TestBoM(TestMrpCommon):
         """ Simulate a BoM of a pickaxe, and test that the BoM structure report
             respects the hardcoded limit of 700 planning days.
         """
-        location = self.env.ref('stock.stock_location_stock')
         pickaxe = self.env['product.product'].create({
             'name': 'Iron Pickaxe',
             'is_storable': True,
@@ -898,8 +897,8 @@ class TestBoM(TestMrpCommon):
             self.assertEqual(report_values['lines']['producible_qty'], 0)
 
         # Add quantities on hand to increase the 'producible_qty'
-        self.env['stock.quant']._update_available_quantity(stick, location, 2.0)
-        self.env['stock.quant']._update_available_quantity(iron, location, 3.0)
+        self.env['stock.quant']._update_available_quantity(stick, self.stock_location, 2.0)
+        self.env['stock.quant']._update_available_quantity(iron, self.stock_location, 3.0)
         (stick | iron).invalidate_recordset(['free_qty'])
         self.assertEqual(stick.free_qty, 2)
         self.assertEqual(iron.free_qty, 3)
@@ -910,8 +909,8 @@ class TestBoM(TestMrpCommon):
         self.assertEqual(report_values['lines']['producible_qty'], 1)
 
         # Add a second procucible quantity
-        self.env['stock.quant']._update_available_quantity(stick, location, 2.0)
-        self.env['stock.quant']._update_available_quantity(iron, location, 3.0)
+        self.env['stock.quant']._update_available_quantity(stick, self.stock_location, 2.0)
+        self.env['stock.quant']._update_available_quantity(iron, self.stock_location, 3.0)
         (stick | iron).invalidate_recordset(['free_qty'])
         self.assertEqual(stick.free_qty, 4)
         self.assertEqual(iron.free_qty, 6)
