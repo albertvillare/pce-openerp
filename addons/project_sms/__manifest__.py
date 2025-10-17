@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 {
@@ -6,7 +5,6 @@
     'summary': 'Send text messages when project/task stage move',
     'description': "Send text messages when project/task stage move",
     'category': 'Services/Project',
-    'version': '1.0',
     'depends': ['project', 'sms'],
     'data': [
         'views/project_stage_views.xml',

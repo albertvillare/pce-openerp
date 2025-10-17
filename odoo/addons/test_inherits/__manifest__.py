@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 {
     'name': 'test-inherits',
     'version': '0.1',
@@ -11,6 +10,5 @@
         'ir.model.access.csv',
         'demo_data.xml',
     ],
-    'installable': True,
     'license': 'LGPL-3',
 }
