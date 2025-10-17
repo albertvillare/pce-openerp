@@ -2,7 +2,7 @@ import { onWillDestroy, status, useComponent } from "@odoo/owl";
 import { renderToElement } from "@web/core/utils/render";
 import { MailHtmlConverter } from "@mail/convert_inline/email_html_converter";
 import { registry } from "@web/core/registry";
-import { loadAssetsWithToggleControls, loadIframe } from "@mail/convert_inline/utils";
+import { loadAssetsWithToggleControls, loadIframe } from "@mail/convert_inline/iframe_utils";
 
 /**
  * Hook to handle email HTML conversion in a mail HtmlField.
@@ -13,15 +13,15 @@ import { loadAssetsWithToggleControls, loadIframe } from "@mail/convert_inline/u
 export function useEmailHtmlConverter({ Plugins, bundles }) {
     const cmp = useComponent();
     const converter = new MailHtmlConverter(cmp.env.services);
-    const containerIframe = renderToElement("mail.EmailHtmlConverterContainerIframe");
-    document.body.append(containerIframe);
+    const referenceIframe = renderToElement("mail.EmailHtmlConverterReferenceIframe");
+    document.body.append(referenceIframe);
     const { bundleControls, onAssetsLoaded } = loadAssetsWithToggleControls(
-        containerIframe,
+        referenceIframe,
         bundles
     );
-    loadIframe(containerIframe, () => {
+    loadIframe(referenceIframe, () => {
         // The iframe body must exactly have the iframe horizontal dimensions.
-        containerIframe.contentDocument.body.setAttribute(
+        referenceIframe.contentDocument.body.setAttribute(
             "style",
             `margin: 0 !important;
             padding: 0 !important;`
@@ -37,7 +37,7 @@ export function useEmailHtmlConverter({ Plugins, bundles }) {
     });
     onWillDestroy(() => {
         converter.destroy();
-        containerIframe.remove();
+        referenceIframe.remove();
     });
     return {
         bundleControls,
@@ -53,7 +53,7 @@ export function useEmailHtmlConverter({ Plugins, bundles }) {
             return converter.convertToEmailHtml({
                 Plugins: Plugins ?? registry.category("mail-html-conversion-plugins").getAll(),
                 reference,
-                containerDocument: containerIframe.contentDocument,
+                referenceDocument: referenceIframe.contentDocument,
             });
         },
     };

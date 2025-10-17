@@ -11,7 +11,7 @@ import { loadBundle } from "@web/core/assets";
  * the style attribute
  */
 export class EmailAssetsLoaderPlugin extends Plugin {
-    static id = "EmailAssetsLoaderPlugin";
+    static id = "assetsLoader";
     resources = {
         email_preview_bundles: ["mass_mailing.assets_email_html_conversion"],
         load_reference_content_handlers: this.loadAssets.bind(this),

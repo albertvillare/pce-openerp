@@ -1,5 +1,5 @@
 <templates>
-    <t t-name="mail.EmailHtmlConverterContainerIframe">
+    <t t-name="mail.EmailHtmlConverterReferenceIframe">
         <!-- The iframe dimensions are set to trigger media queries 
          for the "desktop" version of the email -->
         <iframe sandbox="allow-same-origin" aria-hidden="true"

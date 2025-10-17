@@ -2,7 +2,7 @@ import { resourceSequenceSymbol, withSequence } from "@html_editor/utils/resourc
 // import { getCSSRules, toInline } from "@mail/views/web/fields/html_mail_field/convert_inline";
 import { Deferred } from "@web/core/utils/concurrency";
 import { renderToElement } from "@web/core/utils/render";
-import { loadIframe } from "@mail/convert_inline/utils";
+import { loadIframe } from "@mail/convert_inline/iframe_utils";
 
 /**
  * @typedef { typeof import("@html_editor/plugin").Plugin } PluginConstructor
@@ -75,7 +75,7 @@ export class MailHtmlConverter {
 
     setupEditableIframe() {
         this.iframe = renderToElement("mail.EmailHtmlConverterEditableIframe");
-        this.config.containerDocument.body.append(this.iframe);
+        this.config.referenceDocument.body.append(this.iframe);
     }
 
     setupEditable() {
@@ -96,7 +96,7 @@ export class MailHtmlConverter {
     }
 
     setupReference() {
-        this.config.containerDocument.body.append(this.config.reference);
+        this.config.referenceDocument.body.append(this.config.reference);
     }
 
     /**
@@ -187,7 +187,7 @@ export class MailHtmlConverter {
     async htmlConversion() {
         // // Old toInline
         // // TODO EGGMAIL: adapt usage, use plugin instead of old method
-        // const cssRules = getCSSRules(this.containerDocument);
+        // const cssRules = getCSSRules(this.referenceDocument);
         // await toInline(this.config.reference, cssRules);
 
         // 1 load async content (i.e. image) for final dimensions
