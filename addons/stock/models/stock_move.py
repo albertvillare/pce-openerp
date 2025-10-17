@@ -2410,14 +2410,16 @@ Please change the quantity done or the rounding precision in your settings.""",
             :param from_cron: Used to commit in batch of 1000s
         """
         domain = self._get_moves_to_assign_domain(False)
-        all_moves_to_assign = self.search(domain, limit=None, order='reservation_date, priority desc, date asc, id asc')
+        all_moves_to_assign = self.search(domain, order='reservation_date, priority desc, date asc, id asc')
 
         if not from_cron:
             return self.browse(all_moves_to_assign.ids).sudo()._action_assign()
 
         self.env['ir.cron']._commit_progress(remaining=len(all_moves_to_assign))
-        for moves_chunk in split_every(1000, all_moves_to_assign.ids, self.browse):
-            moves_chunk.sudo()._action_assign()
+        for moves_chunk in split_every(1000, all_moves_to_assign.ids):
+            chunk_domain = Domain.AND([domain, ('move_ids', 'in', [moves_chunk])])  # If all_moves_to_assign changed since last commit
+            fresh_chunk_moves = self.search(chunk_domain, order='reservation_date, priority desc, date asc, id asc')
+            self.browse(fresh_chunk_moves).sudo()._action_assign()
             self.env['ir.cron']._commit_progress(processed=len(moves_chunk))
 
     def _rollup_move_dests_fetch(self):

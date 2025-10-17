@@ -403,7 +403,7 @@ class StockQuant(models.Model):
         """ Similar to _get_quants_action except specific for inventory adjustments (i.e. inventory counts). """
         self = self._set_view_context()
         if not self.env['ir.config_parameter'].sudo().get_bool('stock.skip_quant_tasks'):
-            self._merge_quants()
+            self._merge_quants(domain=self._get_quant_view_domain())
             self._unlink_zero_quants()
 
         ctx = dict(self.env.context or {})
@@ -1195,7 +1195,7 @@ class StockQuant(models.Model):
             self.env['ir.cron']._commit_progress(processed=len(quants_chunk))
 
     @api.model
-    def _merge_quants(self, from_crom=False):
+    def _merge_quants(self, domain=Domain.TRUE, from_cron=False):
         """ Merges duplicated quant lines (which happens when two transactions are called
             concurrently via `_update_available_quantity` with identical parameters).
             --> `_update_available_quantity` creates multiple `stock.quant` rows for
@@ -1203,8 +1203,17 @@ class StockQuant(models.Model):
 
             This method detects such duplicates and consolidates them into a single quant.
 
-            :param from_cron: Use to commit in batch of 1000s
+            :param domain: used to narrow the quants to be merged
+            :param from_cron: Used to commit in batch of 1000s during cron
         """
+        def get_duplicates(domain):
+            return self.env['stock.quant'].sudo()._read_group(
+                domain=domain,
+                groupby=['product_id', 'company_id', 'location_id', 'lot_id', 'package_id', 'owner_id'],
+                aggregates=['id:recordset', 'quantity:sum', 'reserved_quantity:sum', 'inventory_quantity:sum', 'in_date:min'],
+                having=[('__count', '>', 1)]  # More then 1 record on groupby
+            )
+
         def deduplicate_sql(dups):
             rows = [
                 (to_update.id, qty_sum, reserved_qty_sum, inventory_qty_sum or 0.0, in_date_min, to_delete[0].ids)
@@ -1225,28 +1234,23 @@ class StockQuant(models.Model):
                 )
                 DELETE FROM stock_quant sq USING dupes d WHERE sq.id = ANY(d.to_unlink_ids);
             """, rows)
-            self.env.invalidate_all()
 
-        domain = Domain.TRUE
-        if self._ids and not from_crom:
-            domain = [
-                ('location_id', 'in', self.location_id.ids),
-                ('product_id', 'in', self.product_id.ids),
-            ]
-        duplicates = self.env['stock.quant'].sudo()._read_group(
-            domain=domain,
-            groupby=['product_id', 'company_id', 'location_id', 'lot_id', 'package_id', 'owner_id'],
-            aggregates=['id:recordset', 'quantity:sum', 'reserved_quantity:sum', 'inventory_quantity:sum', 'in_date:min'],
-            having=[('__count', '>', 1)]  # More then 1 record on groupby
-        )
-
-        if from_crom:
-            self.env['ir.cron']._commit_progress(remaining=len(duplicates))
-            for dups_chunk in split_every(1000, duplicates):
-                deduplicate_sql(dups_chunk)
-                self.env['ir.cron']._commit_progress(processed=len(dups_chunk))
-        else:
+        duplicates = get_duplicates(domain)
+        if not duplicates:
+            return
+        if not from_cron:
             deduplicate_sql(duplicates)
+            self.env.invalidate_all()
+            return
+
+        self.env['ir.cron']._commit_progress(remaining=len(duplicates))
+        first = True
+        for dups_chunk in split_every(1000, duplicates):
+            if not first:  # Could have been transactions on dup quants since first commit
+                dups_chunk = get_duplicates(Domain.AND([domain, ('id', 'in', duplicates[-5])]))
+            deduplicate_sql(dups_chunk)
+            first = False
+            self.env['ir.cron']._commit_progress(processed=len(dups_chunk))
 
     @api.model
     def _is_inventory_mode(self):
@@ -1325,6 +1329,17 @@ class StockQuant(models.Model):
             self = self.with_context(inventory_mode=True)
         return self
 
+    def _get_quant_view_domain(self):
+        """ Helper to narrow the quant cleaning when opening inventory view"""
+        ctx = self.env.context
+        if ctx.get("single_product", False) and ctx.get("default_product_id", False):
+            return Domain([('product_id', '=', int(ctx['default_product_id']))])
+        elif ctx.get("product_tmpl_ids", False):
+            return Domain([('product_tmpl_id', 'in', ctx['product_tmpl_ids'])])  # eg bom kit stock, product variants
+        elif ctx.get("search_default_internal_loc", False):
+            return Domain([('location_id.usage', '=', 'internal'), ('location_id.warehouse_id', '!=', False)])
+        return Domain.TRUE
+
     @api.model
     def _get_quants_action(self, extend=False):
         """ Returns an action to open (non-inventory adjustment) quant view.
@@ -1334,7 +1349,7 @@ class StockQuant(models.Model):
         :param extend: If True, enables form, graph and pivot views. False by default.
         """
         if not self.env['ir.config_parameter'].sudo().get_bool('stock.skip_quant_tasks'):
-            self._merge_quants()
+            self._merge_quants(domain=self._get_quant_view_domain())
             self._unlink_zero_quants()
         ctx = dict(self.env.context or {})
         ctx['inventory_report_mode'] = True
