@@ -1064,3 +1064,47 @@ class UnfollowLinkTest(MailCommon, HttpCase):
             else:
                 with self.assertRaises(AccessError):
                     self._message_unsubscribe_unreadable_record(user)
+
+
+@tagged("mail_followers", "at_install", "-post_install")  # LEGACY at_install
+class CustomFollowersTest(MailCommon):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        Subtype = cls.env["mail.message.subtype"]
+        SubtypeOption = cls.env["mail.message.subtype.options"]
+        # create custom subtypes with options
+        cls.track = cls.env["mail.test.track"].create({
+            "name": "Track 1",
+            "user_id": cls.user_employee.id,
+        })
+        cls.sub_track_1 = Subtype.create({
+            "name": "Subtype 1",
+            "res_model": "mail.test.track",
+            "custom_subtype_options_id": SubtypeOption.create({
+                "field_tracked": "user_id",
+            }).id,
+        })
+
+    def test_custom_follower_subtype_options(self):
+        self.track.message_subscribe(
+            partner_ids=[self.user_employee.partner_id.id], subtype_ids=self.sub_track_1.ids
+        )
+        print("Followers:", self.track.message_follower_ids)
+        self.track.user_id = self.user_admin.id  # change tracked field
+        # force notification creation
+        self.env.flush_all()
+        self.env.cr.precommit.run()
+        message = self.env["mail.message"].search([
+            ("model", "=", "mail.test.track"),
+            ("res_id", "=", self.track.id),
+            ("message_type", "=", "notification"),
+            ("subtype_id", "=", self.sub_track_1.id),
+
+        ])
+        notifications = self.env["mail.notification"].search([
+            ("mail_message_id", "=", message.id),
+            ("res_partner_id", "=", self.user_employee.partner_id.id),
+        ])
+        self.assertEqual(len(notifications), 1, "The follower should have been notified of the change.")
+

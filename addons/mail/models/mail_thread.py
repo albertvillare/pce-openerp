@@ -651,6 +651,16 @@ class MailThread(models.AbstractModel):
         self.ensure_one()
         return False
 
+    def _track_extra_subtypes(self, initial_values):
+        fields_tracked = list(initial_values.keys())
+        # sudo: need to access subtypes of other users in order to send them notifications
+        subtypes = self.env["mail.message.subtype"].sudo().search(
+            Domain("res_model", "=", self._name) &
+            Domain("field_tracked", "in", fields_tracked)
+        )._filter_matching_subtypes(self, fields_tracked)
+        return subtypes
+
+
     def _message_track(self, fields_iter, initial_values_dict):
         """ Track updated values. Comparing the initial and current values of
         the fields given in tracked_fields, it generates a message containing
@@ -683,29 +693,42 @@ class MailThread(models.AbstractModel):
                 continue
 
             # find subtypes and post messages or log if no subtype found
-            subtype = record._track_subtype(
-                dict((col_name, initial_values_dict[record.id][col_name])
-                     for col_name in changes)
-            )
+            initial_values = {
+                col_name: initial_values_dict[record.id][col_name] for col_name in changes
+            }
+            subtype = record._track_subtype(initial_values)
+            extra_subtypes = record._track_extra_subtypes(initial_values)
             author_id = authors[record.id].id if record.id in authors else None
             # _set_log_message takes priority over _track_get_default_log_message even if it's an empty string
             body = bodies[record.id] if record.id in bodies else record._track_get_default_log_message(changes)
+            message = None
             if subtype:
                 if not subtype.exists():
                     _logger.debug('subtype "%s" not found' % subtype.name)
                     continue
-                record.message_post(
+
+                message = record.message_post(
                     body=body,
                     author_id=author_id,
                     subtype_id=subtype.id,
                     tracking_value_ids=tracking_value_ids
                 )
             elif tracking_value_ids:
-                record._message_log(
+                message = record._message_log(
                     body=body,
                     author_id=author_id,
                     tracking_value_ids=tracking_value_ids
                 )
+            if extra_subtypes:
+                for extra_subtype in extra_subtypes:
+                    record.message_post(
+                        body=body,
+                        author_id=author_id,
+                        parent_id=message.id if message else None,
+                        subtype_id=extra_subtype.id,
+                        tracking_value_ids=tracking_value_ids
+                    )
+
 
         return tracking
 
@@ -3293,6 +3316,21 @@ class MailThread(models.AbstractModel):
         uid2pid = {r['uid']: r['id'] for r in recipients_data if r['id'] and r['uid']}
         users = self.env['res.users'].browse(uid2pid)
         users._fields['partner_id']._insert_cache(users, uid2pid.values())
+
+        # check the subtype domain on the thread is respected (if any)
+        subtype = message.subtype_id
+        if subtype.is_custom and subtype.domain:
+            valid_recipients_data = []
+            thread = self.env[message.model].browse(message.res_id)
+            for r in recipients_data:
+                thread_user = thread
+                if r['uid']:
+                    # TODO: might need to use users from above
+                    user = self.env['res.users'].browse(r['uid'])
+                    thread_user = thread.with_user(user)
+                if thread_user.filtered_domain(subtype._get_domain()):
+                    valid_recipients_data.append(r)
+            recipients_data = valid_recipients_data
 
         # check for automated content (OOO), before shortcutting if no recipients
         # as OOO may include more people (parent message author, responsible)

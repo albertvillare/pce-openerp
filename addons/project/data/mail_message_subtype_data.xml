@@ -164,4 +164,20 @@
         <field name="relation_field">project_id</field>
         <field name="hidden" eval="True"/>
     </record>
+    <record id="mt_test_custom_subtype" model="mail.message.subtype">
+        <field name="name">Test Custom Subtype</field>
+        <field name="res_model">project.task</field>
+        <field name="default" eval="False"/>
+        <field name="description">A custom subtype for testing purposes</field>
+        <field name="field_tracked">name</field>
+    </record>
+    <record id="mt_test_custom_subtype_2" model="mail.message.subtype">
+        <field name="name">Test Custom Subtype 2</field>
+        <field name="res_model">project.task</field>
+        <field name="default" eval="False"/>
+        <field name="description">A custom subtype for testing purposes 2</field>
+        <field name="field_tracked">stage_id</field>
+        <field name="value_update">In Progress</field>
+        <field name="domain">[("name", "=", "Energy Certificate")]</field>
+    </record>
 </odoo>
