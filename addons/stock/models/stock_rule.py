@@ -524,7 +524,8 @@ class StockRule(models.Model):
         )
         rule_dict = defaultdict(OrderedDict)
         for group in res:
-            rule_dict[group[0].id, group[2].id][group[1].id] = group[3].sorted(lambda rule: (rule.route_sequence, rule.sequence))[0]
+            location_dest_id, warehouse_id, route_id, rule_id = group
+            rule_dict[location_dest_id.id, route_id.id][warehouse_id.id] = rule_id[0]
         return rule_dict
 
     def _filter_warehouse_routes(self, product, warehouses, route):
