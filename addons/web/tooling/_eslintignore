@@ -108,6 +108,13 @@ addons/html_editor/static/lib/diff2html/*.js
 !timer
 !timer/**/*
 
+# Whitelist voip modules
+!voip*
+!voip*/**/*
+
+# BlackList voip libs
+voip/static/lib/**/*
+
 # Whitelist industry_fsm
 !industry_fsm
 !industry_fsm/**/*
