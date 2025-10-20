@@ -666,6 +666,7 @@ pivotRegistry.add("ODOO", {
         field.groupable &&
         !field.isCustomField &&
         ["many2one", "char", "one2many", "many2many", "selection"].includes(field.type),
+    isPivotUnused: (getters, pivotId) => !getters.isDataSourceLinkedToChart("pivot", pivotId),
 });
 
 supportedPivotPositionalFormulaRegistry.add("ODOO", true);
