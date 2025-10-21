@@ -19,7 +19,6 @@ class TestMoveCancelPropagation(PurchaseTestCommon):
             'seller_ids': [Command.create({
                 'partner_id': cls.customer.id,
                 'price': 100.0,
-                'company_id': cls.company.id,
             })],
         })
         cls.picking_out = cls.env['stock.picking'].create({

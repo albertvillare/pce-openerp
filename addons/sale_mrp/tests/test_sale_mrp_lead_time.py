@@ -37,7 +37,6 @@ class TestSaleMrpLeadTime(TestStockCommon):
             bom.product_tmpl_id = cls.product_1.product_tmpl_id
             bom.product_qty = 2
             bom.produce_delay = 5.0
-            bom.company_id = cls.company
             with bom.bom_line_ids.new() as line:
                 line.product_id = cls.product_2
                 line.product_qty = 4
@@ -46,7 +45,6 @@ class TestSaleMrpLeadTime(TestStockCommon):
             'name': 'Warehouse 3 steps',
             'code': '3S',
             'delivery_steps': 'pick_pack_ship',
-            'company_id': cls.company.id,
         })
         delivery_route_3 = cls.warehouse_3_steps_pull.delivery_route_id
         delivery_route_3.rule_ids[0].write({

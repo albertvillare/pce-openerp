@@ -32,7 +32,6 @@ class TestRepairPurchaseFlow(PurchaseTestCommon):
                     'partner_id': seller.id,
                     'min_qty': 1,
                     'price': 150,
-                    'company_id': self.company.id,
                 }),
             ],
         })

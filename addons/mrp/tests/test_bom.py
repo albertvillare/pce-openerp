@@ -2287,7 +2287,6 @@ class TestBoM(TestMrpCommon):
         """
         mrp_workcenter_1 = self.env['mrp.workcenter'].create({
             'name': 'Drill Station 1',
-            'resource_calendar_id': self.company.resource_calendar_id.id,
         })
         p1, c1, c2, byproduct = self.make_prods(4)
         bom = self.env['mrp.bom'].create({

@@ -111,11 +111,9 @@ class TestStockCommon(ProductVariantsCommon):
         cls.shelf_1, cls.shelf_2 = cls.StockLocationObj.create([{
             'name': 'Shelf 1',
             'location_id': cls.stock_location.id,
-            'company_id': cls.company.id,
         }, {
             'name': 'Shelf 2',
             'location_id': cls.stock_location.id,
-            'company_id': cls.company.id,
         }])
 
         pack_location = cls.warehouse_1.wh_pack_stock_loc_id

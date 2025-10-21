@@ -25,7 +25,6 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
             'partner_id': cls.partner_1.id,
             'price': 100,
             'product_id': cls.product_1.id,
-            'company_id': cls.company.id,
         }])
 
     def assertEstimatedPrice(self, po, price, based_on='30_days', days=30, factor=100, warehouse=False, domain=[]):
@@ -451,7 +450,6 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
         main_warehouse = self.env['stock.warehouse'].create({
             'name': 'Main Warehouse',
             'code': 'MWH',
-            'company_id': self.company.id,
         })
 
         date = fields.Datetime.now() - relativedelta(days=15)
@@ -614,7 +612,6 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
             'min_qty': 1,
             'price': 20,
             'product_id': test_product.id,
-            'company_id': self.company.id,
         }])
 
         # Create and confirm a move yesterday (used to check monthly_demand/suggest)
@@ -636,7 +633,6 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
         other_warehouse = self.env['stock.warehouse'].create({
             'name': 'Other Warehouse',
             'code': 'OWH',
-            'company_id': self.company.id,
         })
 
         self.env['stock.quant']._update_available_quantity(test_product, other_warehouse.lot_stock_id, 1)

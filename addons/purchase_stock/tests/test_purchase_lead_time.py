@@ -298,7 +298,7 @@ class TestPurchaseLeadTime(PurchaseTestCommon):
             'name': 'Carrot',
             'is_storable': True,
             'seller_ids': [
-                Command.create({'partner_id': vendor.id, 'delay': 1.0, 'company_id': self.company.id})
+                Command.create({'partner_id': vendor.id, 'delay': 1.0})
             ]
         })
 
@@ -322,7 +322,7 @@ class TestPurchaseLeadTime(PurchaseTestCommon):
             'is_storable': True,
             'seller_ids': [
                 Command.create({'partner_id': vendor2.id, 'delay': 15.0, 'company_id': company2.id}),
-                Command.create({'partner_id': vendor.id, 'delay': 1.0, 'company_id': self.company.id})
+                Command.create({'partner_id': vendor.id, 'delay': 1.0})
             ]
         })
         orderpoint_form = Form(self.env['stock.warehouse.orderpoint'])

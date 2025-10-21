@@ -50,11 +50,9 @@ class TestStockLot(TestStockCommon):
             'product_qty': 1.0,
             'consumption': 'flexible',
             'type': 'normal',
-            'company_id': cls.company.id,
             'bom_line_ids': [
                 (0, 0, {'product_id': cls.product_apple.id, 'product_qty': 3}),
-            ]
-        })
+            ]})
 
         cls.location_stock = cls.env['stock.location'].browse(cls.stock_location)
 

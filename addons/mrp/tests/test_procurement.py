@@ -834,8 +834,7 @@ class TestProcurement(TestMrpCommon):
         mo.write({
             'move_raw_ids': [Command.create({
                 'product_id': comp3.id,
-                'product_uom_qty': 3,
-                'company_id': self.company.id,
+                'product_uom_qty': 3
             })]
         })
         self.assertEqual(len(mo.picking_ids.move_ids), 3, 'Picking should have 3 moves')

@@ -31,17 +31,13 @@ class TestWarehouseMrp(common.TestMrpCommon):
             'name': 'Depot',
             'usage': 'internal',
             'location_id': cls.stock_location.id,
-            'company_id': cls.company.id,
         })
-        cls.env['stock.putaway.rule'].create({
-            'location_in_id': cls.stock_location.id,
-            'location_out_id': cls.depot_location.id,
-            'company_id': cls.company.id,
+        cls.env["stock.putaway.rule"].create({
+            "location_in_id": cls.stock_location.id,
+            "location_out_id": cls.depot_location.id,
         })
         cls.env['mrp.workcenter'].create({
             'name': 'Assembly Line 1',
-            'resource_calendar_id': cls.company.resource_calendar_id.id,
-            'company_id': cls.company.id,
         })
         cls.env['stock.quant'].create({
             'location_id': cls.shelf_1.id,
@@ -54,7 +50,6 @@ class TestWarehouseMrp(common.TestMrpCommon):
             'product_qty': 1,
             'product_uom_id': cls.uom_unit.id,
             'consumption': 'flexible',
-            'company_id': cls.company.id,
             'bom_line_ids': [Command.create({
                 'product_id': cls.graphics_card.id,
                 'product_qty': 1,
@@ -402,9 +397,7 @@ class TestKitPicking(common.TestMrpCommon):
         bom_kit_1 = cls.env['mrp.bom'].create({
             'product_tmpl_id': cls.kit_1.product_tmpl_id.id,
             'product_qty': 1.0,
-            'type': 'phantom',
-            'company_id': cls.company.id,
-        })
+            'type': 'phantom'})
         BomLine = cls.env['mrp.bom.line']
         BomLine.create({
             'product_id': component_a.id,
@@ -467,7 +460,6 @@ class TestKitPicking(common.TestMrpCommon):
             'name': 'supplier',
             'usage': 'supplier',
             'location_id': cls.stock_location.id,
-            'company_id': cls.company.id,
         })
 
         cls.expected_quantities = {

@@ -15,17 +15,14 @@ class TestLotSerial(TestStockCommon):
         cls.locationA = cls.env['stock.location'].create({
             'name': 'Location A',
             'usage': 'internal',
-            'company_id': cls.company.id,
         })
         cls.locationB = cls.env['stock.location'].create({
             'name': 'Location B',
             'usage': 'internal',
-            'company_id': cls.company.id,
         })
         cls.locationC = cls.env['stock.location'].create({
             'name': 'Location C',
             'usage': 'internal',
-            'company_id': cls.company.id,
         })
         cls.productA.tracking = 'lot'
         cls.lot_p_a = cls.LotObj.create({

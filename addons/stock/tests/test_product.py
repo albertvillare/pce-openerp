@@ -277,7 +277,6 @@ class TestVirtualAvailable(TestStockCommon):
         other_warehouse = self.env['stock.warehouse'].create({
             'name': 'Other Warehouse',
             'code': 'OWH',
-            'company_id': self.company.id,
         })
         warehouses = main_warehouse | other_warehouse
         main_loc = main_warehouse.lot_stock_id

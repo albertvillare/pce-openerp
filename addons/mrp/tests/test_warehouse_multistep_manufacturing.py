@@ -40,7 +40,6 @@ class TestMultistepManufacturingWarehouse(TestMrpCommon):
 
         # Create bom for manufactured product
         bom_product_form = Form(cls.env['mrp.bom'])
-        bom_product_form.company_id = cls.company
         bom_product_form.product_id = cls.finished_product
         bom_product_form.product_tmpl_id = cls.finished_product.product_tmpl_id
         bom_product_form.product_qty = 1.0
