@@ -7,7 +7,7 @@ from ast import literal_eval
 from collections import defaultdict
 from markupsafe import escape
 
-from odoo import _, api, fields, models
+from odoo import _, api, fields, models, modules
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Domain
 from odoo.tools import SQL
@@ -1206,6 +1206,8 @@ class StockQuant(models.Model):
             :param domain: used to narrow the quants to be merged
             :param from_cron: Used to commit in batch of 1000s during cron
         """
+        QUANT_IDS_ROW = -5  # The column number in the read group below that contains quant ids to merge
+
         def get_duplicates(domain):
             return self.env['stock.quant'].sudo()._read_group(
                 domain=domain,
@@ -1238,19 +1240,51 @@ class StockQuant(models.Model):
         duplicates = get_duplicates(domain)
         if not duplicates:
             return
-        if not from_cron:
-            deduplicate_sql(duplicates)
-            self.env.invalidate_all()
-            return
+        elif from_cron:
+            self.env['ir.cron']._commit_progress(remaining=len(duplicates))
 
-        self.env['ir.cron']._commit_progress(remaining=len(duplicates))
-        first = True
-        for dups_chunk in split_every(1000, duplicates):
-            if not first:  # Could have been transactions on dup quants since first commit
-                dups_chunk = get_duplicates(Domain.AND([domain, ('id', 'in', duplicates[-5])]))
-            deduplicate_sql(dups_chunk)
-            first = False
-            self.env['ir.cron']._commit_progress(processed=len(dups_chunk))
+        first_batch = True
+        while duplicates:
+            quants_to_merge = self.env['stock.quant']
+            for row in duplicates[:1000]:
+                # _read_group aggregates by recordset which sorts records with lowest id first
+                quants_to_merge |= row[QUANT_IDS_ROW][0]
+            locked_dups = quants_to_merge.try_lock_for_update(limit=1000)
+            if not locked_dups:
+                _logger.error('A batch of quant duplicated could not be merged (locked): %s', duplicates)
+                if from_cron:
+                    self.env['ir.cron']._commit_progress(remaining=0)
+                break
+            dups_chunk = [d for d in duplicates if d[QUANT_IDS_ROW][0] in locked_dups]
+            duplicates = [d for d in duplicates if d[QUANT_IDS_ROW][0] not in locked_dups]
+
+            if not first_batch:
+                # Re-read to make sure data hasn't been modified since last commit
+                to_read_ids = [i for sub in [d[QUANT_IDS_ROW].ids for d in dups_chunk if d[QUANT_IDS_ROW][0] in locked_dups] for i in sub]
+                dups_chunk = get_duplicates(Domain.AND([domain, Domain('id', 'in', to_read_ids)]))
+            first_batch = False
+
+            if from_cron:
+                try:
+                    deduplicate_sql(dups_chunk)
+                except Exception:
+                    self.env.cr.rollback()
+                    _logger.error('A batch of quant deduplication failed: %s', dups_chunk)
+                left = self.env['ir.cron']._commit_progress(len(dups_chunk))
+                if not left:
+                    break
+            else:
+                try:
+                    if modules.module.current_test:
+                        with self.env.cr.savepoint():
+                            deduplicate_sql(dups_chunk)
+                    else:
+                        deduplicate_sql(dups_chunk)
+                        self.env.cr.commit()
+                except Exception:
+                    if not modules.module.current_test:
+                        self.env.cr.rollback()
+                    _logger.error('A batch of quant deduplication failed: %s', dups_chunk)
 
     @api.model
     def _is_inventory_mode(self):
