@@ -792,7 +792,7 @@ class MrpProduction(models.Model):
         for production in self:
             if production.id in ignored_mo_ids:
                 continue
-            if production.state != 'draft' or production.move_finished_ids or production.move_byproduct_ids:
+            if production.state != 'draft':  # or production.move_finished_ids or production.move_byproduct_ids
                 updated_values = {}
                 if production.date_finished:
                     updated_values['date'] = production.date_finished
