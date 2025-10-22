@@ -1,0 +1,7 @@
+// = Checkbox
+// ============================================================================
+// No CSS hacks, variables overrides only
+
+.form-check-input[type="checkbox"] {
+    --border-color: #{$o-gray-400};
+}

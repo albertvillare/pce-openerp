@@ -1,3 +1,21 @@
 .o-checkbox {
     width: fit-content;
 }
+
+.form-check-input[type="checkbox"] {
+    transition: background-color 250ms ease, border-color 200ms ease;
+
+    &:focus {
+        box-shadow: 0 0 $focus-ring-blur $focus-ring-width rgba($o-action, $focus-ring-opacity);
+    }
+}
+
+.form-check-input[type="checkbox"]:checked {
+    background-size: 100% 100%;
+    animation: check-grow 300ms ease-in-out;
+}
+
+@keyframes check-grow {
+    from { background-size: 0 0; }
+    to   { background-size: 100% 100%; }
+}
