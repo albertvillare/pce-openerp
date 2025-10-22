@@ -55,7 +55,7 @@ export class EmailClassToStylePlugin extends Plugin {
                 const minWidthMatch = conditionText && conditionText.match(/\(min-width *: *(\d+)/);
                 const minWidth = minWidthMatch && +(minWidthMatch[1] || "0");
                 if (minWidth && minWidth >= 768) {
-                    // Large min-width media queries should be included.
+                    // Medium min-width media queries should be included.
                     // eg., .container has a default max-width for all screens.
                     let mediaRules;
                     try {

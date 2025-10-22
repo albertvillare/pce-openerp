@@ -1,6 +1,6 @@
 import { Plugin } from "@html_editor/plugin";
 import { registry } from "@web/core/registry";
-import { generateLonghands, parsePxFloat, parsePxValue } from "@mail/convert_inline/style_utils";
+import { generateLonghands } from "@mail/convert_inline/style_utils";
 
 const BACKGROUND_VARIANTS = ["color", "image", "repeat", "size"];
 const CONTOUR_VARIANTS = ["width", "style", "color"];

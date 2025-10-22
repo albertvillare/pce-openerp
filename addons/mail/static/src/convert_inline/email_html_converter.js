@@ -9,11 +9,11 @@ import { loadIframe } from "@mail/convert_inline/iframe_utils";
  *
  * @see MailHtmlConverter.toInline
  * @typedef { Object } MailHtmlConversionConfig
- * @property { HTMLElement } container **Empty** element in browsing context with relevant stylesheets for the conversion.
- *            its content will be managed by the MailHtmlConverter during the conversion, and emptied at the end.
+ * @property { HTMLElement } referenceDocument Document in which the reference will be inserted during conversion. It
+ *           is loaded with relevant style assets.
  * @property { HTMLElement } reference DIV element containing the editor html mail value output. Will be inserted in the
- *            container and used for style measurements.
- * @property { PluginConstructor[] } Plugins Plugins to use for html conversion. @see registry TODO EGGMAIL: add relevant registry keys
+ *           referenceDocument and used for style measurements.
+ * @property { PluginConstructor[] } Plugins Plugins to use for html conversion. @see registry.category('mail-html-conversion-plugins')
  * @property { Object } [resources] custom resources used by Plugins
  */
 
@@ -190,10 +190,12 @@ export class MailHtmlConverter {
         // const cssRules = getCSSRules(this.referenceDocument);
         // await toInline(this.config.reference, cssRules);
 
+        this.getResource("pre_process_reference_handlers").forEach((job) => job());
+
         // 1 load async content (i.e. image) for final dimensions
         await Promise.all(
             this.getResource("load_reference_content_handlers")
-                .map((job) => job({ root: this.config.reference }))
+                .map((job) => job())
                 .flat()
         );
     }
