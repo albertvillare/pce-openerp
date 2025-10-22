@@ -53,6 +53,7 @@
         <field name="leave_validation_type">both</field>
         <field name="allocation_validation_type">hr</field>
         <field name="request_unit">hour</field>
+        <field name="unit_of_measure">hour</field>
         <field name="hide_on_dashboard">True</field>
         <field name="unpaid" eval="True"/>
         <field name="leave_notif_subtype_id" ref="mt_leave_unpaid"/>
@@ -81,6 +82,7 @@
     <record id="holiday_status_extra_hours" model="hr.leave.type">
         <field name="name">Extra Hours</field>
         <field name="request_unit">hour</field>
+        <field name="unit_of_measure">hour</field>
         <field name="requires_allocation">False</field>
         <field name="leave_validation_type">manager</field>
         <field name="active" eval="True"/>
@@ -557,6 +559,7 @@
         <field name="leave_validation_type">no_validation</field>
         <field name="allocation_validation_type">hr</field>
         <field name="request_unit">hour</field>
+        <field name="unit_of_measure">hour</field>
         <field name="unpaid" eval="True"/>
         <field name="leave_notif_subtype_id" ref="hr_holidays.mt_leave_unpaid"/>
         <field name="responsible_ids" eval="[(4, ref('base.user_admin'))]"/>
