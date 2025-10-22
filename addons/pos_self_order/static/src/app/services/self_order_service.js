@@ -29,6 +29,7 @@ import {
     filterChangeByCategories,
 } from "@point_of_sale/app/models/utils/order_change";
 import { EpsonPrinter } from "@point_of_sale/app/utils/printer/epson_printer";
+const { DateTime } = luxon;
 
 export class SelfOrder extends Reactive {
     constructor(...args) {
@@ -416,6 +417,9 @@ export class SelfOrder extends Reactive {
         for (const category_id in this.productByCategIds) {
             this.productByCategIds[category_id] = this.productByCategIds[category_id].filter(
                 (p) => !excludedProductTemplateIds.has(p.id)
+            );
+            this.productByCategIds[category_id] = this.productByCategIds[category_id].filter(
+                (p) => !this.snoozedProducts.has(p.id)
             );
         }
         const productWoCat = this.models["product.template"].filter(
@@ -852,6 +856,20 @@ export class SelfOrder extends Reactive {
             return `url('/web/image/ir.attachment/${imageId}/raw')`;
         }
         return "none";
+    }
+
+    get snoozedProducts() {
+        const snoozes = this.models["pos.snooze"]?.getAll() || [];
+        return new Set(
+            snoozes
+                .filter(
+                    (snooze) =>
+                        snooze.start_time <= DateTime.now().toUTC() &&
+                        (snooze.end_time ? snooze.end_time >= DateTime.now().toUTC() : true) &&
+                        snooze.pos_config_id?.id == this.config.id
+                )
+                .map((snooze) => snooze.product_template_id.id)
+        );
     }
 }
 
