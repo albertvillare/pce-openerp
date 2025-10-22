@@ -736,11 +736,30 @@ export class Thread extends Record {
             this.messages.push(tmpMsg);
             this.onNewSelfMessage(tmpMsg);
         }
-        const data = await this.store.doMessagePost(params, tmpMsg);
-        if (!data) {
+        const messageData = await this.store.doMessagePost(params, tmpMsg);
+        if (!messageData) {
             return;
         }
-        this.store.insert(data.store_data);
+        let message;
+        this.store.insert(messageData.store_data);
+        if (messageData.pending) {
+            message = this.handleNewScheduleMessageData(messageData);
+        } else {
+            message = this.handleNewMessageData(messageData, tmpMsg);
+        }
+        const data = {
+            id: messageData.message_id,
+            isPending: messageData.pending,
+            message,
+        };
+        return data;
+    }
+
+    handleNewScheduleMessageData(data) {
+        return this.store["mail.scheduled.message"].get(data.message_id);
+    }
+
+    handleNewMessageData(data, tmpMsg) {
         /** @type {import("models").Message} */
         const message = this.store["mail.message"].get(data.message_id);
         this.addOrReplaceMessage(message, tmpMsg);

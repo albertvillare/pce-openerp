@@ -17,6 +17,7 @@ const threadPatch = {
             },
             inverse: "thread",
         });
+        this.pendingPostScheduledMessages = [];
     },
 
     /** @param {string[]} requestList */
@@ -27,6 +28,10 @@ const threadPatch = {
         if (!this.message_main_attachment_id && this.attachmentsInWebClientView.length > 0) {
             this.setMainAttachmentFromIndex(0);
         }
+    },
+    handleNewScheduleMessageData(data) {
+        this.pendingPostScheduledMessages.push(data.message_id);
+        super.handleNewScheduleMessageData(data);
     },
 };
 patch(Thread.prototype, threadPatch);

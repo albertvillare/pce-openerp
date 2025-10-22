@@ -126,9 +126,9 @@ patch(Thread.prototype, {
             await thread.isLoadedDeferred;
             return thread.post(...arguments).then(() => thread.readyToSwapDeferred.resolve());
         }
-        const message = await super.post(...arguments);
-        await this.chatbot?.processAnswer(message);
-        return message;
+        const data = await super.post(...arguments);
+        await this.chatbot?.processAnswer(data.message);
+        return data;
     },
 
     get composerHidden() {

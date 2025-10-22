@@ -6,7 +6,7 @@ import { _t } from "@web/core/l10n/translation";
 import { usePopover } from "@web/core/popover/popover_hook";
 import { useService } from "@web/core/utils/hooks";
 
-import { Component, useState } from "@odoo/owl";
+import { Component, useState, onMounted, useRef, onWillDestroy } from "@odoo/owl";
 
 export const SCHEDULED_MESSAGE_TRUNCATE_THRESHOLD = 50; // arbitrary, ~ 1 line on large screen
 
@@ -14,6 +14,7 @@ export class ScheduledMessage extends Component {
     static props = {
         onScheduledMessageChanged: Function,
         scheduledMessage: Object,
+        autoSendAt: Function,
     };
     static template = "mail.ScheduledMessage";
     static components = {
@@ -28,6 +29,34 @@ export class ScheduledMessage extends Component {
         });
         this.avatarCard = usePopover(AvatarCardPopover);
         this.dialogService = useService("dialog");
+        this.progressBar = useRef("scheduled_message_autosend_progress_bar");
+        this.autoSendTimeout = null;
+        onMounted(async () => {
+            if (this.props.autoSendAt) {
+                const autoSendAt = this.props.autoSendAt(this.props.scheduledMessage);
+                const startedTimestamp = luxon.DateTime.now().ts;
+                const autoSendDelay =
+                    this.props.autoSendAt(this.props.scheduledMessage) - startedTimestamp;
+                if (!autoSendAt || autoSendDelay <= 0 || !this.props.scheduledMessage.thread) {
+                    return;
+                }
+                this.autoSendTimeout = setTimeout(async () => {
+                    await this.onClickSendNow();
+                    if (this.props.scheduledMessage.thread) {
+                        this.props.scheduledMessage.thread.pendingPostScheduledMessages =
+                            this.props.scheduledMessage.thread.pendingPostScheduledMessages.filter(
+                                (id) => id !== this.props.scheduledMessage.id
+                            );
+                    }
+                    this.autoSendTimeout = null;
+                }, autoSendDelay);
+            }
+        });
+        onWillDestroy(() => {
+            if (this.autoSendTimeout) {
+                clearTimeout(this.autoSendTimeout);
+            }
+        });
     }
 
     get isShort() {
@@ -54,7 +83,9 @@ export class ScheduledMessage extends Component {
     async cancel() {
         const thread = this.props.scheduledMessage.thread;
         await this.props.scheduledMessage.cancel();
-        this.props.onScheduledMessageChanged(thread);
+        if (this.props.scheduledMessage.thread) {
+            this.props.onScheduledMessageChanged(thread);
+        }
     }
 
     onClick(ev) {
@@ -85,11 +116,15 @@ export class ScheduledMessage extends Component {
 
     async onClickEdit() {
         await this.props.scheduledMessage.edit();
-        this.props.onScheduledMessageChanged(this.props.scheduledMessage.thread);
+        if (this.props.scheduledMessage.thread) {
+            this.props.onScheduledMessageChanged(this.props.scheduledMessage.thread);
+        }
     }
 
     async onClickSendNow() {
         await this.props.scheduledMessage.send();
-        this.props.onScheduledMessageChanged(this.props.scheduledMessage.thread);
+        if (this.props.scheduledMessage.thread) {
+            this.props.onScheduledMessageChanged(this.props.scheduledMessage.thread);
+        }
     }
 }

@@ -25,6 +25,7 @@ import {
     getService,
     mockService,
     serverState,
+    onRpc,
     waitForSteps,
 } from "@web/../tests/web_test_helpers";
 
@@ -92,6 +93,7 @@ test("can post a message on a record thread", async () => {
                 message_type: "comment",
                 subtype_xmlid: "mail.mt_comment",
             },
+            create_pending: true,
             thread_id: partnerId,
             thread_model: "res.partner",
         };
@@ -106,8 +108,47 @@ test("can post a message on a record thread", async () => {
     await insertText(".o-mail-Composer-input", "hey");
     await contains(".o-mail-Message", { count: 0 });
     await click(".o-mail-Composer button[aria-label='Send']:enabled");
+    await click(".o-mail-Scheduled-Message-buttons .btn:contains('Send')");
     await contains(".o-mail-Message");
     await waitForSteps(["/mail/message/post"]);
+});
+
+test("can cancel a pending message", async () => {
+    const pyEnv = await startServer();
+    const partnerId = pyEnv["res.partner"].create({ name: "John Doe" });
+    onRpcBefore("/mail/message/post", (args) => {
+        asyncStep("/mail/message/post");
+        const expected = {
+            context: args.context,
+            post_data: {
+                body: "hey",
+                email_add_signature: true,
+                message_type: "comment",
+                subtype_xmlid: "mail.mt_comment",
+            },
+            create_pending: true,
+            thread_id: partnerId,
+            thread_model: "res.partner",
+        };
+        expect(args).toEqual(expected);
+    });
+    onRpc("/web/dataset/call_kw/mail.scheduled.message/unlink", (args) => {
+        asyncStep("mail.scheduled.message/unlink");
+        return [];
+    });
+    await start();
+    await openFormView("res.partner", partnerId);
+    await contains("button", { text: "Send message" });
+    await contains(".o-mail-Composer", { count: 0 });
+    await click("button", { text: "Send message" });
+    await contains(".o-mail-Composer");
+    await insertText(".o-mail-Composer-input", "hey");
+    await contains(".o-mail-Message", { count: 0 });
+    await click(".o-mail-Composer button[aria-label='Send']:enabled");
+    await click(".o-mail-Scheduled-Message-buttons .btn", { text: "Cancel" });
+    await click(".modal-dialog .modal-footer .btn-primary");
+    await waitForSteps(["/mail/message/post", "mail.scheduled.message/unlink"]);
+    await contains(".o-mail-Message", { count: 0 });
 });
 
 test("can post a note on a record thread", async () => {
@@ -288,6 +329,7 @@ test('post message with "CTRL-Enter" keyboard shortcut in chatter', async () => 
     await contains(".o-mail-Message", { count: 0 });
     await insertText(".o-mail-Composer-input", "Test");
     triggerHotkey("control+Enter");
+    await click(".o-mail-Scheduled-Message-buttons .btn:contains('Send')");
     await contains(".o-mail-Message");
 });
 
@@ -588,6 +630,7 @@ test("chatter message actions appear only after saving the form", async () => {
     await click("button", { text: "Send message" });
     await insertText(".o-mail-Composer-input", "hey");
     await click(".o-mail-Composer-send:enabled");
+    await click(".o-mail-Scheduled-Message-buttons .btn:contains('Send')");
     await contains(".o-mail-Message-actions");
 });
 
@@ -605,6 +648,7 @@ test("post message on draft record", async () => {
     await click("button", { text: "Send message" });
     await insertText(".o-mail-Composer-input", "Test");
     await click(".o-mail-Composer button[aria-label='Send']:enabled");
+    await click(".o-mail-Scheduled-Message-buttons .btn:contains('Send')");
     await contains(".o-mail-Message");
     await contains(".o-mail-Message-content", { text: "Test" });
 });

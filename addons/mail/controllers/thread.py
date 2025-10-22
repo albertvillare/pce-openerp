@@ -1,10 +1,11 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from datetime import datetime
+from datetime import datetime, timedelta
+import json
 from markupsafe import Markup
 from werkzeug.exceptions import NotFound
 
-from odoo import http
+from odoo import http, fields
 from odoo.exceptions import UserError
 from odoo.http import request
 from odoo.tools.misc import verify_limited_field_access_token
@@ -215,13 +216,35 @@ class ThreadController(http.Controller):
             raise NotFound()
         if not self._get_thread_with_access(thread_model, thread_id, mode="write"):
             thread = thread.with_context(mail_post_autofollow_author_skip=True, mail_post_autofollow=False)
-        # sudo: mail.thread - users can post on accessible threads
-        message = thread.sudo().message_post(
-            **self._prepare_message_data(post_data, thread=thread, from_create=True, **kwargs),
-        )
+        message_data = self._prepare_message_data(post_data, thread=thread, from_create=True, **kwargs)
+        if kwargs.get("create_pending"):
+            notification_parameters = {}
+            for key in list(message_data.keys()):
+                if key not in self.env["mail.scheduled.message"]._fields:
+                    notification_parameters[key] = message_data.pop(key)
+            if notification_parameters:
+                message_data["notification_parameters"] = json.dumps(notification_parameters)
+            if "author_id" not in message_data:
+                message_data["author_id"] = request.env.user.partner_id.id
+            if "scheduled_date" not in message_data:
+                # delay by 10 seconds to allow quick cancellation
+                message_data["scheduled_date"] = fields.Datetime.now() + timedelta(
+                    seconds=self.env["mail.scheduled.message"]._DEFAULT_POST_DELAY_SECONDS
+                )
+            message = self.env["mail.scheduled.message"].sudo().create({
+                "model": thread_model,
+                "res_id": thread_id,
+                **message_data,
+            })
+        else:
+            # sudo: mail.thread - users can post on accessible threads
+            message = thread.sudo().message_post(
+                **message_data
+            )
         return {
             "store_data": store.add(message).get_result(),
             "message_id": message.id,
+            "pending": bool(kwargs.get("create_pending")),
         }
 
     @http.route("/mail/message/update_content", methods=["POST"], type="jsonrpc", auth="public")
