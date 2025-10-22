@@ -260,6 +260,12 @@ class HrEmployee(models.Model):
         'A user cannot be linked to multiple employees in the same company.',
     )
 
+    has_contract_type_for_company_country = fields.Boolean(
+        compute='_compute_has_contract_type_for_company_country',
+        store=False,
+        groups="hr.group_hr_user",
+    )
+
     def _prepare_create_values(self, vals_list):
         result = super()._prepare_create_values(vals_list)
         new_vals_list = []
@@ -521,6 +527,15 @@ class HrEmployee(models.Model):
         else:
             for employee in self:
                 employee.is_subordinate = employee in subordinates
+
+    @api.depends_context('company')
+    def _compute_has_contract_type_for_company_country(self):
+        ContractType = self.env['hr.contract.type'].sudo()
+        company_country_id = self.env.company.country_id.id
+        for record in self:
+            record.has_contract_type_for_company_country = bool(
+                ContractType.search_count([('country_id', '=', company_country_id)])
+            )
 
     def _search_is_subordinate(self, operator, value):
         if operator != 'in':
