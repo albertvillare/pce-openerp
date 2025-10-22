@@ -1,25 +1,24 @@
 import { Component } from '@odoo/owl';
 import { formatCurrency } from '@web/core/currency';
 
-
 /**
  * @typedef {Object} CartNotificationLineType
  * @property {Number} id
- * @property {Number} [linkedLineId]
- * @property {String} imageSrc
+ * @property {Number} [linked_line_id]
+ * @property {String} image_url
  * @property {Number} quantity
- * @property {String} [uomName]
- * @property {String} [combinationName]
+ * @property {String} [uom_name]
+ * @property {String} [combination_name]
  * @property {String} name
  * @property {String} [description]
- * @property {Number} priceTotal
+ * @property {Number} price_total
  *
  * @typedef {Object} ItemAddedNotificationType
  * @property {CartNotificationLineType[]} lines
- * @property {Number} currencyId
+ * @property {Number} currency_id
  */
 export class ItemAddedNotification extends Component {
-    static template = 'website_sale.itemAddedNotification';
+    static template = 'website_sale.ItemAddedNotification';
     /** @type { ItemAddedNotificationType } */
     static props = {
         lines: {
@@ -28,18 +27,18 @@ export class ItemAddedNotification extends Component {
                 type: Object,
                 shape: {
                     id: Number,
-                    linkedLineId: { type: Number, optional: true },
-                    imageSrc: String,
+                    linked_line_id: { type: Number, optional: true },
+                    imageUrl: String,
                     quantity: Number,
-                    uomName: { type: String, optional: true },
-                    combinationName: { type: String, optional: true },
+                    uom_name: { type: String, optional: true },
+                    combination_name: { type: String, optional: true },
                     name: String,
                     description: { type: String, optional: true },
-                    priceTotal: Number,
+                    price_total: Number,
                 },
             },
         },
-        currencyId: Number,
+        currency_id: Number,
     }
 
     /**
@@ -48,7 +47,7 @@ export class ItemAddedNotification extends Component {
      * @return {CartNotificationLineType[]} - The lines which aren't linked to other lines.
      */
     get mainLines() {
-        return this.props.lines.filter(line => !line.linkedLineId);
+        return this.props.lines.filter(line => !line.linked_line_id);
     }
 
     /**
@@ -58,7 +57,7 @@ export class ItemAddedNotification extends Component {
      * @return {CartNotificationLineType[]} - The lines which aren't linked to other lines.
      */
     getLinkedLines(lineId) {
-        return this.props.lines.filter(line => line.linkedLineId === lineId);
+        return this.props.lines.filter(line => line.linked_line_id === lineId);
     }
 
     /**
@@ -70,9 +69,9 @@ export class ItemAddedNotification extends Component {
     getFormattedPrice(line) {
         const linkedLines = this.getLinkedLines(line.id);
         const price = linkedLines.length
-            ? linkedLines.reduce((price, linkedLine) => price + linkedLine.priceTotal, 0)
-            : line.priceTotal;
-        return formatCurrency(price, this.props.currencyId);
+            ? linkedLines.reduce((price, linkedLine) => price + linkedLine.price_total, 0)
+            : line.price_total;
+        return formatCurrency(price, this.props.currency_id);
     }
 
 }

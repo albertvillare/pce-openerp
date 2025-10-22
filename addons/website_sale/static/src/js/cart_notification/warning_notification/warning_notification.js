@@ -1,14 +1,13 @@
 import { Component } from '@odoo/owl';
 
-
 /**
  * @typedef {Object} WarningNotificationType
- * @property {String} warningMessage
+ * @property {String} warning_message
  */
 export class WarningNotification extends Component {
-    static template = 'website_sale.warningNotification';
+    static template = 'website_sale.WarningNotification';
     /** @type { WarningNotificationType } */
     static props = {
-        warningMessage: String,
+        warning_message: String,
     }
 }

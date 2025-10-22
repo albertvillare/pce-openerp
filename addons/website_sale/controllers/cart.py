@@ -177,8 +177,8 @@ class Cart(PaymentPortal):
                         'cart_quantity': order_sudo.cart_quantity,
                         'notifications': [{
                             'type': 'warning',
-                            'notificationProps': {
-                                'warningMessage': product_values.get('warning', ''),
+                            'data': {
+                                'warning_message': product_values.get('warning', ''),
                             },
                         }],
                         'quantity': 0,
@@ -210,17 +210,17 @@ class Cart(PaymentPortal):
             main_product_line._check_validity()
 
         notifications = [{
-            'type': 'itemAdded',
-            'notificationProps': {
+            'type': 'items_added',
+            'data': {
                 **self._get_cart_notification_information(order_sudo, added_qty_per_line),
             },
         }]
 
         if warning:
             notifications.append({
-            'type': 'warning',
-            'notificationProps': {'warningMessage': warning},
-        })
+                'type': 'warning',
+                'data': {'warning_message': warning},
+            })
 
         return {
             'cart_quantity': order_sudo.cart_quantity,
@@ -438,11 +438,12 @@ class Cart(PaymentPortal):
                 'currencyId': int
                 'lines': [{
                     'id': int
-                    'imageSrc': int
+                    'image_url': int
                     'quantity': float
                     'name': str
+                    'combination_name': str
                     'description': str
-                    'priceTotal': float
+                    'price_total': float
                 }],
             }
         """
@@ -451,16 +452,16 @@ class Cart(PaymentPortal):
             return {}
 
         return {
-            'currencyId': order.currency_id.id,
+            'currency_id': order.currency_id.id,
             'lines': [
                 {
                     'id': line.id,
-                    'imageSrc': order.website_id.image_url(line.product_id, 'image_128'),
+                    'image_url': order.website_id.image_url(line.product_id, 'image_128'),
                     'quantity': added_qty_per_line[line.id],
                     'name': line._get_line_header(),
-                    'combinationName': line._get_combination_name(),
+                    'combination_name': line._get_combination_name(),
                     'description': line._get_sale_order_line_multiline_description_variants(),
-                    'priceTotal': line.price_unit * added_qty_per_line[line.id],
+                    'price_total': line.price_unit * added_qty_per_line[line.id],
                     **self._get_additional_cart_notification_information(line),
                 } for line in lines
             ],
@@ -504,7 +505,7 @@ class Cart(PaymentPortal):
         infos = {}
         # Only set the linked line id for combo items, not for optional products.
         if combo_item := line.combo_item_id:
-            infos['linkedLineId'] = line.linked_line_id.id
+            infos['linked_line_id'] = line.linked_line_id.id
             # To sell a product type 'combo', one doesn't need to publish all combo choices. This
             # causes an issue when public users access the image of each choice via the /web/image
             # route. To bypass this access check, we send the raw image URL if the product is
@@ -513,9 +514,9 @@ class Cart(PaymentPortal):
                 not combo_item.product_id.sudo(False).has_access('read')
                 and combo_item.product_id.image_128
             ):
-                infos['imageSrc'] = image_data_uri(combo_item.product_id.image_128)
+                infos['image_url'] = image_data_uri(combo_item.product_id.image_128)
 
         if line.product_template_id._has_multiple_uoms():
-            infos['uomName'] = line.product_uom_id.name
+            infos['uom_name'] = line.product_uom_id.name
 
         return infos

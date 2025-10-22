@@ -3,17 +3,16 @@ import { useService } from '@web/core/utils/hooks';
 import { ItemAddedNotification } from '@website_sale/js/cart_notification/item_added_notification/item_added_notification';
 import { WarningNotification } from '@website_sale/js/cart_notification/warning_notification/warning_notification';
 
-
 /**
  * @typedef {Object} CartNotificationType
  * @property {('warning' | 'itemAdded')} type
- * @property {(import("../item_added_notification/item_added_notification").ItemAddedNotificationType|import("../warning_notification/warning_notification").WarningNotificationType)} notificationProps
+ * @property {(import("../item_added_notification/item_added_notification").ItemAddedNotificationType|import("../warning_notification/warning_notification").WarningNotificationType)} data
  *
  * @typedef {Map<Number, CartNotificationType>} Notifications
  */
 export class CartNotificationContainer extends Component {
     static components = { ItemAddedNotification, WarningNotification };
-    static template = 'website_sale.cartNotificationContainer';
+    static template = 'website_sale.CartNotificationContainer';
     /** @type {{ notifications: Notifications }} */
     static props = {
         notifications: Map,

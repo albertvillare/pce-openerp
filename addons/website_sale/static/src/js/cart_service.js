@@ -255,7 +255,7 @@ export class CartService {
     showWarning(warningMessage) {
         this._showCartNotification({
             type: 'warning',
-            notificationProps: { 'warningMessage': warningMessage },
+            data: { 'warning_message': warningMessage },
         });
     }
 
