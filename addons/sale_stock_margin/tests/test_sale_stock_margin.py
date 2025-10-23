@@ -4,11 +4,11 @@
 from odoo import fields
 
 from odoo.tests import Form, tagged
-from odoo.addons.stock_account.tests.test_stockvaluation import TestStockValuationBase
+from odoo.addons.stock_account.tests.common import TestStockValuationCommon
 
 
 @tagged('post_install', '-at_install')
-class TestSaleStockMargin(TestStockValuationBase):
+class TestSaleStockMargin(TestStockValuationCommon):
 
     @classmethod
     def setUpClass(cls):
