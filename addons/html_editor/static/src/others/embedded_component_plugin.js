@@ -1,6 +1,7 @@
 import { nodeToTree } from "@html_editor/core/history_plugin";
 import { Plugin } from "@html_editor/plugin";
 import { memoize } from "@web/core/utils/functions";
+import { renderToElement } from "@web/core/utils/render";
 
 /**
  * This plugin is responsible with providing the API to manipulate/insert
@@ -9,6 +10,7 @@ import { memoize } from "@web/core/utils/functions";
 export class EmbeddedComponentPlugin extends Plugin {
     static id = "embeddedComponents";
     static dependencies = ["history", "protectedNode"];
+    static shared = ["renderBlueprintToElement"];
     resources = {
         /** Handlers */
         normalize_handlers: this.normalize.bind(this),
@@ -33,6 +35,7 @@ export class EmbeddedComponentPlugin extends Plugin {
         this.app = this.config.embeddedComponentInfo.app;
         this.env = this.config.embeddedComponentInfo.env;
         this.hostToStateChangeManagerMap = new WeakMap();
+        this.embeddedInsertPropsMap = new WeakMap();
         this.embeddedComponents = memoize((embeddedComponents = []) => {
             const result = {};
             for (const embedding of embeddedComponents) {
@@ -160,7 +163,7 @@ export class EmbeddedComponentPlugin extends Plugin {
         host,
         { Component, getEditableDescendants, getProps, name, getStateChangeManager }
     ) {
-        const props = getProps?.(host) || {};
+        const props = Object.assign(getProps?.(host) || {}, this.extractEmbeddedInsertProps(host));
         const env = Object.create(this.env);
         if (getStateChangeManager) {
             env.getStateChangeManager = this.getStateChangeManager.bind(this);
@@ -257,6 +260,30 @@ export class EmbeddedComponentPlugin extends Plugin {
                 this.deepDestroyComponent(info);
             }
         }
+    }
+
+    /**
+     * @param {String} template blueprint for the embedded Component
+     * @param {Object} [context] rendering context
+     * @param {Object} [options]
+     * @param {Object} [options.insertProps] props to be assigned to the host
+     *        embedded component when it is first mounted. They will be
+     *        discarded afterwards. It can be used in a plugin to insert a
+     *        component with specific props values related to insertion.
+     * @returns {HTMLElement} host
+     */
+    renderBlueprintToElement(template, context = {}, options = {}) {
+        const host = renderToElement(template, context);
+        if (options.insertProps) {
+            this.embeddedInsertPropsMap.set(host, options.insertProps);
+        }
+        return host;
+    }
+
+    extractEmbeddedInsertProps(host) {
+        const props = this.embeddedInsertPropsMap.get(host) ?? {};
+        this.embeddedInsertPropsMap.delete(host);
+        return props;
     }
 
     normalize(elem) {

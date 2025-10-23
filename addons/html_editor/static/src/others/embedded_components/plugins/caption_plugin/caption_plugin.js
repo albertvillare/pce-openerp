@@ -1,7 +1,6 @@
 import { Plugin } from "@html_editor/plugin";
 import { _t } from "@web/core/l10n/translation";
 import { closestBlock } from "@html_editor/utils/blocks";
-import { renderToElement } from "@web/core/utils/render";
 import { fillEmpty, unwrapContents } from "@html_editor/utils/dom";
 import { closestElement } from "@html_editor/utils/dom_traversal";
 import { EDITABLE_MEDIA_CLASS, isShrunkBlock } from "@html_editor/utils/dom_info";
@@ -155,12 +154,15 @@ export class CaptionPlugin extends Plugin {
         // Add the caption component.
         // => <p><figure><img/><figcaption>...</figcaption></figure></p>
         // or <p><a><figure><img/><figcaption>...</figcaption></figure></a></p>
-        const caption = renderToElement("html_editor.EmbeddedCaptionBlueprint", {
-            embeddedProps: JSON.stringify({
-                id: captionId,
-                focusInput,
-            }),
-        });
+        const caption = this.dependencies.embeddedComponents.renderBlueprintToElement(
+            "html_editor.EmbeddedCaptionBlueprint",
+            {
+                embeddedProps: JSON.stringify({
+                    id: captionId,
+                    focusInput,
+                }),
+            }
+        );
         figure.append(caption);
         this.dependencies.history.addStep();
         this.captionsBeingAdded.delete(captionId);

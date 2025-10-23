@@ -1,6 +1,5 @@
 import { Plugin } from "@html_editor/plugin";
 import { CodeToolbar } from "./code_toolbar";
-import { renderToElement } from "@web/core/utils/render";
 import { withSequence } from "@html_editor/utils/resource";
 import { descendants, lastLeaf } from "@html_editor/utils/dom_traversal";
 import { fillEmpty } from "@html_editor/utils/dom";
@@ -95,12 +94,15 @@ export class SyntaxHighlightingPlugin extends Plugin {
         );
         for (const pre of nonEmbeddedPres) {
             const isPreInSelection = !targetedNodes.some((node) => !pre.contains(node));
-            const codeBlock = renderToElement("html_editor.EmbeddedSyntaxHighlightingBlueprint", {
-                embeddedProps: JSON.stringify({
-                    initialValue: this.getPreValue(pre),
-                    autofocus: preserveFocus && isPreInSelection,
-                }),
-            });
+            const codeBlock = this.dependencies.embeddedComponents.renderBlueprintToElement(
+                "html_editor.EmbeddedSyntaxHighlightingBlueprint",
+                {
+                    embeddedProps: JSON.stringify({
+                        initialValue: this.getPreValue(pre),
+                    }),
+                },
+                { insertProps: { autofocus: preserveFocus && isPreInSelection } }
+            );
             // Transfer the data from the `<pre>` element back to the embedded
             // component (see `cleanForSave`).
             if (pre.hasAttribute("data-language-id")) {

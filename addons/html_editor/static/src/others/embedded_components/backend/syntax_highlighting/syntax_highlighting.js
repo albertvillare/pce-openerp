@@ -34,7 +34,7 @@ export class EmbeddedSyntaxHighlightingComponent extends Component {
 
     static props = {
         initialValue: { type: String },
-        autofocus: { type: Boolean },
+        autofocus: { type: Boolean, optional: true },
         codeToolbar: { type: Object },
         onTextareaFocus: { type: Function },
         addHistoryStep: { type: Function },

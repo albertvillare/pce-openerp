@@ -12,11 +12,9 @@ import {
     lastLeaf,
     selectElements,
 } from "@html_editor/utils/dom_traversal";
-import { parseHTML } from "@html_editor/utils/html";
 import { childNodeIndex, nodeSize } from "@html_editor/utils/position";
 import { withSequence } from "@html_editor/utils/resource";
 import { _t } from "@web/core/l10n/translation";
-import { renderToString } from "@web/core/utils/render";
 import { uuid } from "@web/core/utils/strings";
 
 const toggleSelector = "[data-embedded='toggleBlock']";
@@ -562,15 +560,15 @@ export class ToggleBlockPlugin extends Plugin {
 
     renderToggleBlock() {
         const baseContainer = this.dependencies.baseContainer.createBaseContainer();
-        return parseHTML(
-            this.document,
-            renderToString("html_editor.EmbeddedToggleBlockBlueprint", {
+        return this.dependencies.embeddedComponents.renderBlueprintToElement(
+            "html_editor.EmbeddedToggleBlockBlueprint",
+            {
                 baseContainerNodeName: baseContainer.nodeName,
                 baseContainerAttributes: {
                     class: baseContainer.className,
                 },
                 embeddedProps: JSON.stringify({ toggleBlockId: this.getUniqueIdentifier() }),
-            })
+            }
         );
     }
 
