@@ -24,6 +24,15 @@ export class EatingLocationPage extends Component {
     }
 
     get presets() {
-        return this.selfOrder.models["pos.preset"].getAll();
+        const all = this.selfOrder.models["pos.preset"].getAll();
+        console.log(all);
+        console.log("Kiosk Mode:", this.selfOrder.kioskMode);
+        console.log("Table Identifier:", this.router.getTableIdentifier());
+        this.ret =
+            this.router.getTableIdentifier() != null || this.selfOrder.kioskMode
+                ? all
+                : all.filter((item) => item.identification !== "none");
+        console.log(this.ret);
+        return this.ret;
     }
 }
