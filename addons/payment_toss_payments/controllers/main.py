@@ -15,7 +15,7 @@ class TossPaymentsController(http.Controller):
     _webhook_url = '/payment/toss-payments/webhook'
 
     @http.route(_success_url, type='http', auth='public')
-    def handleValidationSuccess(self, **payment_data):
+    def _handleValidationSuccess(self, **payment_data):
         """ Process payment after validation from Toss SDK is successful.
 
         This controller endpoint should be accessed via Toss SDK's successUrl redirection. The
@@ -32,19 +32,15 @@ class TossPaymentsController(http.Controller):
                           payment_data.get('orderId'))
             return request.redirect('/payment/status')
 
-        try:
-            # Need payment_data validation before sending payment confirmation request because the
-            # amount data can be manipulated from the client side.
-            tx_sudo._validate_amount({'totalAmount': payment_data.get("amount")})
-        except ValidationError as e:
-            _logger.error("Amount validation error: %s", e)
-            # Method '_validate_amount' set tx state to 'error' already.
+        # Need payment_data validation before sending payment confirmation request because the
+        # amount data can be manipulated from the client side.
+        tx_sudo._validate_amount({'totalAmount': payment_data.get("amount")})
+        if tx_sudo.state == 'error':  # Amount validation fails; should not send API request
             return request.redirect('/payment/status')
 
         try:
             res = tx_sudo._send_api_request('POST', '/v1/payments/confirm', json=payment_data)
         except ValidationError as e:
-            _logger.error("Error while sending payment confirmation request: %s", e)
             tx_sudo._set_error(e)
             return request.redirect('/payment/status')
 
@@ -52,7 +48,7 @@ class TossPaymentsController(http.Controller):
         return request.redirect('/payment/status')
 
     @http.route(_fail_url, type='http', auth='public')
-    def handleValidationFail(self, **error_data):
+    def _handleValidationFail(self, **error_data):
         """ Handle unsuccessful validation from Toss SDK.
 
         :param dict error_data: The dict data of successUrl's query parameter.
@@ -66,18 +62,12 @@ class TossPaymentsController(http.Controller):
                           error_data.get('orderId'))
             return request.redirect('/payment/status')
 
-        _logger.error(
-            "Unsuccessful payment validation. Error code: %s, Error message: %s, Order ID: %s",
-            error_data.get('code'),
-            error_data.get('message'),
-            error_data.get('orderId'),
-        )
         tx_sudo._set_error(error_data.get('message'))
 
         return request.redirect('/payment/status')
 
     @http.route(_webhook_url, type='http', auth='public', methods=['POST'], csrf=False)
-    def toss_payments_webhook(self):
+    def _toss_payments_webhook(self):
         """ Process the notification data sent by Toss Payments to the webhook.
 
         Event message schema can be found in Toss Payments documentation:
@@ -116,12 +106,11 @@ class TossPaymentsController(http.Controller):
             return
 
         if not (payment_secret := payment_data.get('secret')):
-            msg = "Received payment data with missing secret key."
+            msg = "Received payment data with missing signature"
             _logger.warning(msg)
             raise Forbidden(msg)
 
         if tx_sudo.toss_payments_payment_secret != payment_secret:
-            msg = ("The secret key for the incoming payment notification does not match the "
-                   "secret key of the original transaction.")
+            msg = "Received payment data with invalid signature"
             _logger.warning(msg)
             raise Forbidden(msg)

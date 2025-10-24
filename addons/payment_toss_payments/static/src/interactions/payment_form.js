@@ -56,7 +56,7 @@ patch(PaymentForm.prototype, {
                 value: processingValues.amount,
             },
             orderId: processingValues.reference,
-            orderName: _t("Order Number: %s", processingValues.reference),
+            orderName: processingValues.order_name,
             successUrl: processingValues.success_url,
             failUrl: processingValues.fail_url,
             customerName: processingValues.partner_name,
@@ -66,7 +66,7 @@ patch(PaymentForm.prototype, {
         // Note: customer name, email, and phone number are optional values that fills the optional
         // data in the payment window. It is safer to pass nothing if in doubt.
         const partnerPhoneSanitized = this.sanitizedKoreanPhoneNumber(processingValues.partner_phone)
-        if (this.isValidKoreanPhoneNumber(partnerPhoneSanitized)) {
+        if (partnerPhoneSanitized) {
             paymentDetails.customerMobilePhone = partnerPhoneSanitized;
         }
 
@@ -87,7 +87,7 @@ patch(PaymentForm.prototype, {
     /**
      * Returns sanitized phone number that matches the Toss Payments SDK requirements.
      * @param {string} phoneNumber
-     * @returns {string} Sanitized phone number
+     * @returns {string} Sanitized phone number, or empty string if the phoneNumber is invalid
      */
     sanitizedKoreanPhoneNumber(phoneNumber) {
         if (!phoneNumber) return "";
@@ -96,22 +96,15 @@ patch(PaymentForm.prototype, {
         if (sanitized.startsWith('+82')) {
             sanitized = '0' + sanitized.substring(3);
         }
-        return sanitized;
-    },
-
-    /**
-     * Checks if the `phoneNumber` is a valid Korean phone number.
-     * @param {string} phoneNumber - Sanitized Korean phone number
-     * @returns {boolean}
-     */
-    isValidKoreanPhoneNumber(phoneNumber) {
-        if (!phoneNumber) return false;
-        if (/[^0-9]/.test(phoneNumber)) return false;
 
         // - Mobile: 010, 011, 016, 017, 018, 019 followed by 7 or 8 digits. (Total 10 or 11 digits)
         // - Landline: Seoul (02) followed by 7 or 8 digits. (Total 9 or 10 digits)
         // - Other regions (031, 032, etc.) followed by 7 or 8 digits. (Total 10 or 11 digits)
         const phoneRegex = /^(01[016789]{1}|02|0[3-9]{1}[0-9]{1})[0-9]{3,4}[0-9]{4}$/;
-        return phoneRegex.test(phoneNumber);
+
+        if (phoneRegex.test(sanitized)) {
+            return sanitized;
+        }
+        return ""
     },
 })

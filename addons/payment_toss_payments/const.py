@@ -1,3 +1,8 @@
+from odoo.addons.payment.const import SENSITIVE_KEYS as PAYMENT_SENSITIVE_KEYS
+
+SENSITIVE_KEYS = {'secret'}
+PAYMENT_SENSITIVE_KEYS.update(SENSITIVE_KEYS)
+
 SUPPORTED_CURRENCIES = [
     'KRW',
 ]
@@ -22,6 +27,4 @@ PAYMENT_STATUS_MAPPING = {
     'done': ('DONE'),
     'canceled': ('EXPIRED'),
     'error': ('ABORTED'),
-    # CANCELED is a state sent by provider when transaction is refunded.
-    'refunded': ('CANCELED', 'PARTIAL_CANCELED'),
 }

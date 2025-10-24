@@ -20,10 +20,6 @@
                         required="code == 'toss_payments' and state != 'disabled'"
                         password="True"
                     />
-                </group>
-            </group>
-            <group name="provider_config" position="inside">
-                <group string="Webhook URL" invisible="code != 'toss_payments'">
                     <field
                         name="toss_payments_webhook_url"
                         string="Webhook URL"

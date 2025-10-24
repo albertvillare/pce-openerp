@@ -1,5 +1,4 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-from uuid import uuid4
 
 from odoo import api, fields, models
 from odoo.tools.urls import urljoin
@@ -25,7 +24,7 @@ class PaymentTransaction(models.Model):
 
         Note: self.ensure_one() from `_get_processing_values`
 
-        :param dict processing_values: The generic processing values of the tradnsaction
+        :param dict processing_values: The generic processing values of the transaction
         :return: The dict of provider-specific processing values
         :rtype: dict
         """
@@ -35,6 +34,7 @@ class PaymentTransaction(models.Model):
         base_url = self.provider_id.get_base_url()
 
         return {
+            'order_name': self.env._("Order Number: %s", self.reference),
             'partner_name': self.partner_name or "",
             'partner_email': self.partner_email or "",
             'partner_phone': self.partner_phone,
@@ -90,14 +90,14 @@ class PaymentTransaction(models.Model):
         if self.provider_code != 'toss_payments':
             return super()._apply_updates(payment_data)
 
-        payment_key = payment_data.get('paymentKey')
-        if not self.provider_reference:
-            self.provider_reference = payment_key
+        # Update the provider reference.
+        self.provider_reference = payment_data.get('paymentKey')
 
-        payment_secret = payment_data.get('secret')
-        if not self.toss_payments_payment_secret:
-            self.toss_payments_payment_secret = payment_secret
+        # A secret key is used for validating webhook updates on a transaction. (See
+        # TossPaymentsController._verify_signature() method)
+        self.toss_payments_payment_secret = payment_data.get('secret')
 
+        # Update the payment state.
         status = payment_data.get('status')
 
         if not status:
@@ -106,12 +106,12 @@ class PaymentTransaction(models.Model):
             self._set_done()
         elif status in PAYMENT_STATUS_MAPPING['canceled']:
             self._set_canceled()
-        elif status in PAYMENT_STATUS_MAPPING['refunded']:
+        elif status in ('CANCELED', 'PARTIAL_CANCELED') and self.state == 'done':
+            # Refund is not yet implemented but payment provider still sends webhook notification
+            # with status 'CANCELED' or 'PARTIAL_CANCELED' on manual cancel on the Toss Payments
+            # merchant dashboard.
             pass
         else:
-            _logger.info(
-                "Received data with invalid payment status (%s) for transaction %s.",
-                status, self.reference,
-            )
+            self._set_error(self.env._("Received data with invalid payment status: %s", status))
 
         return None

@@ -14,38 +14,25 @@ class TossPaymentsCommon(PaymentCommon):
 
         cls.amount = 750
         cls.currency_krw = cls._enable_currency('KRW')
+        cls.currency = cls.currency_krw
         cls.payment_result_data = {
-            "mId": "test-mid",
             "orderId": "Test Transaction",
-            "orderName": "Test Order",
             "paymentKey": "test-pk",
             "secret": "test-secret",
 
             "status": "DONE",
             "currency": "KRW",
             "totalAmount": 750,
-            "balanceAmount": 750,
-            "suppliedAmount": 682,
-            "vat": 68,
-            "method": "카드",
-            "version": "2022-11-16",
         }
         cls.webhook_data = {
             "eventType": "PAYMENT_STATUS_CHANGED",
             "data": {
-                "mId": "test-mid",
                 "orderId": "Test Transaction",
-                "orderName": "Test Order",
                 "paymentKey": "test-pk",
                 "secret": "test-secret",
 
                 "status": "EXPIRED",
                 "currency": "KRW",
                 "totalAmount": 750,
-                "balanceAmount": 750,
-                "suppliedAmount": 682,
-                "vat": 68,
-                "method": "카드",
-                "version": "2022-11-16",
             },
         }
