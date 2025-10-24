@@ -3,7 +3,6 @@ import { mountWithCleanup } from "@web/../tests/web_test_helpers";
 import { setupPosEnv } from "@point_of_sale/../tests/unit/utils";
 import { ProductScreen } from "@point_of_sale/app/screens/product_screen/product_screen";
 import { definePosModels } from "@point_of_sale/../tests/unit/data/generate_model_definitions";
-import { applyDiscount } from "../utils";
 
 definePosModels();
 
@@ -22,7 +21,7 @@ describe("product_screen.js", () => {
         const productScreen = await mountWithCleanup(ProductScreen, {
             props: { orderUuid: order.uuid },
         });
-        await applyDiscount(10);
+        await store.applyDiscount(10);
         const receivedButtonsDisableStatue = productScreen
             .getNumpadButtons()
             .filter((button) => ["quantity", "discount"].includes(button.value))
@@ -32,5 +31,13 @@ describe("product_screen.js", () => {
             ((order.amount_total + order.amount_tax) * 0.1).toPrecision(2)
         );
         expect(receivedButtonsDisableStatue).toEqual([true, true]);
+
+        await productScreen.addProductToOrder(product1);
+        const discountLine = order
+            .getOrderlines()
+            .filter((ol) => ol.isDiscountLine === true)
+            .at(0);
+
+        expect(Math.abs(discountLine.price_subtotal_incl)).toBe(0.69);
     });
 });
