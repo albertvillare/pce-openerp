@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="html_builder.TestOption">
+    <BuilderRow label.translate="Test Tools">
+        <BuilderButton
+            action="'waitLong'"
+            preview="false">
+            Wait 30s (log per sec)
+        </BuilderButton>
+    </BuilderRow>
+</t>
+
+</templates>
