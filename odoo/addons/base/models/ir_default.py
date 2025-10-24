@@ -23,13 +23,17 @@ class IrDefault(models.Model):
     condition = fields.Char('Condition', help="If set, applies the default upon condition.")
     json_value = fields.Char('Default Value (JSON format)', required=True)
 
-    @api.constrains('json_value')
-    def _check_json_format(self):
+    @api.constrains('json_value', 'field_id')
+    def _check_field_type(self):
         for record in self:
             try:
-                json.loads(record.json_value)
+                model = self.env[record.sudo().field_id.model_id.model]
+                field = model._fields[record.field_id.name]
+                field.convert_to_cache(json.loads(record.json_value), model)
             except json.JSONDecodeError:
                 raise ValidationError(_('Invalid JSON format in Default Value field.'))
+            except ValueError:
+                raise ValidationError(_('Invalid value type in Default Value field. Expected type: %s', record.field_id.ttype))
 
     @api.model_create_multi
     def create(self, vals_list):
