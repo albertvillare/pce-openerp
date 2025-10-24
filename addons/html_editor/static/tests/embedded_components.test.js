@@ -883,6 +883,84 @@ describe("Mount processing", () => {
         await animationFrame();
         expect(setSelection).toBe(simplePlugin.dependencies.selection.setSelection);
     });
+
+    describe("custom insertion props values", () => {
+        class InsertPropsCounter extends Counter {
+            static props = ["host", "initialCount"];
+            setup() {
+                expect.step(this.props.initialCount);
+                this.state.value = this.props.initialCount;
+            }
+        }
+        const blueprint = xml`<span data-embedded="counter"></span>`;
+        const insertPropsEmbedding = embedding("counter", InsertPropsCounter, (host) => ({
+            host,
+            initialCount: 10,
+        }));
+
+        test("Insert a component with custom props for its first mount", async () => {
+            const { el, editor, plugins } = await setupEditor(`<p>[]after</p>`, {
+                config: getConfig([insertPropsEmbedding]),
+            });
+            const host = plugins.get("embeddedComponents").renderBlueprintToElement(
+                blueprint,
+                {},
+                {
+                    insertProps: {
+                        initialCount: 5,
+                    },
+                }
+            );
+            plugins.get("dom").insert(host);
+            addStep(editor);
+            await animationFrame();
+            // First mount, the insertProps take precedence over embedding.getProps
+            expect(getContent(el)).toBe(
+                `<p><span data-embedded="counter" data-oe-protected="true" contenteditable="false"><span class="counter">Counter:5</span></span>[]after</p>`
+            );
+            deleteBackward(editor);
+            addStep(editor);
+            expect(getContent(el)).toBe(`<p>[]after</p>`);
+            undo(editor);
+            await animationFrame();
+            // Second mount, insertProps were discarded
+            expect(getContent(el)).toBe(
+                `<p><span data-embedded="counter" data-oe-protected="true" contenteditable="false"><span class="counter">Counter:10</span></span>[]after</p>`
+            );
+            expect.verifySteps([5, 10]);
+        });
+
+        test("Discard embedded insert props if a component is removed before finishing being mounted after insertion", async () => {
+            const { el, editor, plugins } = await setupEditor(`<p>[]after</p>`, {
+                config: getConfig([insertPropsEmbedding]),
+            });
+            const host = plugins.get("embeddedComponents").renderBlueprintToElement(
+                blueprint,
+                {},
+                {
+                    insertProps: {
+                        initialCount: 5,
+                    },
+                }
+            );
+            plugins.get("dom").insert(host);
+            addStep(editor);
+            expect(getContent(el)).toBe(
+                `<p><span data-embedded="counter" data-oe-protected="true" contenteditable="false"></span>[]after</p>`
+            );
+            // Don't wait for the component to mount, and remove the host
+            deleteBackward(editor);
+            addStep(editor);
+            expect(getContent(el)).toBe(`<p>[]after</p>`);
+            undo(editor);
+            await animationFrame();
+            // First mount, but insertProps were discarded since the component was removed
+            expect(getContent(el)).toBe(
+                `<p><span data-embedded="counter" data-oe-protected="true" contenteditable="false"><span class="counter">Counter:10</span></span>[]after</p>`
+            );
+            expect.verifySteps([5, 10]);
+        });
+    });
 });
 
 describe("In-editor manipulations", () => {
@@ -1260,6 +1338,53 @@ describe("editable descendants", () => {
         const editableDescendants = el.querySelectorAll(`[data-embedded-editable="deep"]`);
         expect(getEditableDescendants(simple).deep).toBe(editableDescendants[0]);
         expect(getEditableDescendants(wrapper).deep).toBe(editableDescendants[1]);
+    });
+
+    test("preserve selection inside an editable descendant", async () => {
+        const SimpleEmbeddedWrapper = EmbeddedWrapperMixin("deep");
+        const { el, editor, plugins } = await setupEditor(unformat(`<p>after</p>`), {
+            config: getConfig([
+                embedding("wrapper", SimpleEmbeddedWrapper, (host) => ({ host }), {
+                    getEditableDescendants,
+                }),
+            ]),
+        });
+        plugins.get("dom").insert(
+            plugins.get("embeddedComponents").renderBlueprintToElement(xml`
+                <div data-embedded="wrapper">
+                    <div data-embedded-editable="deep">
+                        <p>deep</p>
+                    </div>
+                </div>
+            `)
+        );
+        addStep(editor);
+        // Set the selection before the component is mounted
+        plugins.get("selection").setCursorStart(el.querySelector("[data-embedded-editable] p"));
+        expect(getContent(el)).toBe(
+            unformat(`
+                <div data-embedded="wrapper" data-oe-protected="true" contenteditable="false">
+                    <div data-embedded-editable="deep" data-oe-protected="false" contenteditable="true">
+                        <p>[]deep</p>
+                    </div>
+                </div>
+                <p>after</p>
+            `)
+        );
+        await animationFrame();
+        // Verify that the selection was preserved after insertion
+        expect(getContent(el)).toBe(
+            unformat(`
+                <div data-embedded="wrapper" data-oe-protected="true" contenteditable="false">
+                    <div class="deep">
+                        <div data-embedded-editable="deep" data-oe-protected="false" contenteditable="true">
+                            <p>[]deep</p>
+                        </div>
+                    </div>
+                </div>
+                <p>after</p>
+            `)
+        );
     });
 });
 

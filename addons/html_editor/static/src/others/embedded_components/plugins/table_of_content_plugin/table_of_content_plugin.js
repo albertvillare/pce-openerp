@@ -1,6 +1,5 @@
 import { Plugin } from "@html_editor/plugin";
 import { _t } from "@web/core/l10n/translation";
-import { renderToElement } from "@web/core/utils/render";
 import {
     HEADINGS,
     TableOfContentManager,
@@ -57,7 +56,10 @@ export class TableOfContentPlugin extends Plugin {
     }
 
     insertTableOfContent() {
-        const tableOfContentBlueprint = renderToElement("html_editor.TableOfContentBlueprint");
+        const tableOfContentBlueprint =
+            this.dependencies.embeddedComponents.renderBlueprintToElement(
+                "html_editor.TableOfContentBlueprint"
+            );
         this.dependencies.dom.insert(tableOfContentBlueprint);
         fixNonEditableFirstChild(
             this.editable,
