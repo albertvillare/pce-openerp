@@ -87,15 +87,13 @@ class AccountMove(models.Model):
 
     def action_post(self):
         result = super().action_post()
-        for move in self:
-            if move.move_type == 'out_refund' and move.reversed_entry_id:
-                timesheet_lines = self.env['account.analytic.line'].search([
-                    ('timesheet_invoice_id', '=', move.reversed_entry_id.id)
-                ])
-                refunded_tasks = move.invoice_line_ids.sale_line_ids.task_id.ids
-                to_clear = timesheet_lines.filtered(lambda l: l.task_id.id in refunded_tasks)
-                if to_clear:
-                    to_clear.write({'timesheet_invoice_id': False})
+        credit_notes = self.filtered(lambda move: move.move_type == 'out_refund' and move.reversed_entry_id)
+        timesheets_sudo = self.env['account.analytic.line'].sudo().search([
+            ('timesheet_invoice_id', 'in', credit_notes.reversed_entry_id.ids),
+            ('so_line', 'in', credit_notes.invoice_line_ids.sale_line_ids.ids),
+            ('project_id', '!=', False),
+        ])
+        timesheets_sudo.write({'timesheet_invoice_id': False})
         return result
 
 
