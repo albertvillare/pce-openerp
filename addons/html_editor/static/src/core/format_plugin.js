@@ -325,10 +325,12 @@ export class FormatPlugin extends Plugin {
             return true;
         });
 
-        const tagetedFieldNodes = new Set(
+        const targetedNonEditableInlines = new Set(
             this.dependencies.selection
                 .getTargetedNodes()
-                .map((n) => closestElement(n, "*[t-field],*[t-out],*[t-esc]"))
+                .map((n) =>
+                    closestElement(n, "*[t-field],*[t-out],*[t-esc],*[data-oe-protected='true']")
+                )
                 .filter(Boolean)
         );
         const formatSpec = formatsSpecs[formatName];
@@ -400,7 +402,7 @@ export class FormatPlugin extends Plugin {
             }
         }
 
-        for (const targetedFieldNode of tagetedFieldNodes) {
+        for (const targetedFieldNode of targetedNonEditableInlines) {
             if (applyStyle) {
                 formatSpec.addStyle(targetedFieldNode, formatProps);
             } else {
@@ -452,7 +454,7 @@ export class FormatPlugin extends Plugin {
             this.dependencies.selection.setSelection(newSelection, { normalize: false });
             return true;
         }
-        if (tagetedFieldNodes.size > 0) {
+        if (targetedNonEditableInlines.size > 0) {
             return true;
         }
     }
