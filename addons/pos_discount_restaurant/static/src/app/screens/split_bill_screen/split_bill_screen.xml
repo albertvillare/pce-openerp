@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<templates id="template" xml:space="preserve">
+    <t t-name="split_bill_screen_inherit" t-inherit="pos_restaurant.SplitBillScreen" t-inherit-mode="extension">
+        <xpath expr="//OrderDisplay/Orderline" position="attributes">
+            <attribute name="t-if">line.product_id.id != pos.config.discount_product_id?.id</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('order-info')]" position="inside">
+            <t t-set="discountPc" t-value="globalDiscountPc" />
+            <div t-if="discountPc" class="text-dark"
+                t-attf-class="{{ this.ui.isSmall ? 'fs-6' : 'fs-2' }}">
+                With <t t-esc="discountPc" />% discount
+            </div>
+        </xpath>
+    </t>
+</templates>
+
