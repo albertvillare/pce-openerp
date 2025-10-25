@@ -1,5 +1,63 @@
 import { Mutex } from "@web/core/utils/concurrency";
 
+export class TimeoutMutex extends Mutex {
+    /**
+     * @param {Function} beforeActionCallback
+     * @param {Function} onTimeoutCallback
+     */
+    constructor(beforeActionCallback, onTimeoutCallback) {
+        super();
+        this._beforeActionCallback = beforeActionCallback.bind(this);
+        this._onTimeOutCallback = onTimeoutCallback.bind(this);
+        this._lastCancellationTs = 0;
+    }
+
+    async exec(action, { timeout = 10000, canTimeout = true } = {}) {
+        const queuedAt = Date.now();
+
+        return super.exec(async () => {
+            if (queuedAt <= this._lastCancellationTs) {
+                return;
+            }
+
+            if (!canTimeout) {
+                return action();
+            }
+
+            await this._beforeActionCallback();
+
+            let timeoutId;
+            const actionProm = Promise.resolve()
+                .then(() => action())
+                .then(
+                    (result) => ({ status: "resolved", result }),
+                    (error) => ({ status: "rejected", error })
+                );
+            const timeoutProm = new Promise((resolve) => {
+                timeoutId = setTimeout(() => resolve({ status: "timeout" }), timeout);
+            });
+
+            const winner = await Promise.race([actionProm, timeoutProm]);
+
+            if (winner.status === "timeout") {
+                this._registerCancellation();
+                return;
+            }
+
+            clearTimeout(timeoutId);
+            if (winner.status === "resolved") {
+                return winner.result;
+            }
+            throw winner.error;
+        });
+    }
+
+    _registerCancellation() {
+        this._lastCancellationTs = Date.now();
+        this._onTimeOutCallback();
+    }
+}
+
 // TODO when making apply async:
 // - check `isDestroyed` instead of `this.editableDocument.defaultView`
 
@@ -22,7 +80,10 @@ import { Mutex } from "@web/core/utils/concurrency";
 
 export class Operation {
     constructor(editableDocument = document) {
-        this.mutex = new Mutex();
+        this.mutex = new TimeoutMutex(
+            () => console.log("Before action"),
+            () => console.error("TIMEOUTTTT")
+        );
         this.editableDocument = editableDocument;
     }
 
