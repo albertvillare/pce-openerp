@@ -125,7 +125,7 @@ class PosOrder(models.Model):
                         records = self.env[params.comodel_name].search([('uuid', 'in', uuids)])
                         owner_records.filtered(lambda r: r.uuid == uuid).write({name: [Command.link(r.id) for r in records]})
                     else:
-                        record = self.env[params.comodel_name].search([('uuid', '=', uuids)])
+                        record = self.env[params.comodel_name].search([('uuid', '=', uuids)], limit=1)
                         owner_records.filtered(lambda r: r.uuid == uuid).write({name: record.id})
 
         self = self.with_company(pos_order.company_id)
@@ -361,7 +361,7 @@ class PosOrder(models.Model):
         help="List of account moves created when this POS order was reversed and invoiced after session close."
     )
     source = fields.Selection(string="Origin", selection=[('pos', 'Point of Sale')], default='pos')
-    prep_order_ids = fields.One2many('pos.prep.order', 'pos_order_id', string='Preparation orders')
+    prep_order_group_id = fields.Many2one('pos.prep.order.group', string='Preparation Order Group')
     _unique_uuid = models.Constraint('unique (uuid)', 'An order with this uuid already exists')
 
     def get_last_order_change_date(self):
@@ -1146,6 +1146,18 @@ class PosOrder(models.Model):
             order_log_name = self._get_order_log_representation(order)
             _logger.debug("PoS synchronisation #%d processing order %s order full data: %s", sync_token, order_log_name, pformat(order))
 
+            if order.get('record_dependencies'):
+                record_dependencies = order['record_dependencies']
+                del order['record_dependencies']
+
+                for model_name, records in record_dependencies.items():
+                    if records.get('create'):
+                        self.env[model_name].create(records['create'])
+
+                    if records.get('update'):
+                        for record in records['update']:
+                            self.env[model_name].browse(record['id']).write(record)
+
             refunded_orders = self._get_refunded_orders(order)
             if len(refunded_orders) > 1:
                 raise ValidationError(_('You can only refund products from the same order.'))
@@ -1198,8 +1210,9 @@ class PosOrder(models.Model):
             'pos.pack.operation.lot': self.env['pos.pack.operation.lot']._load_pos_data_read(self.lines.pack_lot_ids, config) if config else [],
             'product.attribute.custom.value': self.env['product.attribute.custom.value']._load_pos_data_read(self.lines.custom_attribute_value_ids, config) if config else [],
             'account.move': self.env['account.move'].sudo()._load_pos_data_read(account_moves, config) if config else [],
-            'pos.prep.order': self.env['pos.prep.order']._load_pos_data_read(self.prep_order_ids, config) if config else [],
-            'pos.prep.line': self.env['pos.prep.line']._load_pos_data_read(self.prep_order_ids.prep_line_ids, config) if config else [],
+            'pos.prep.order': self.env['pos.prep.order']._load_pos_data_read(self.prep_order_group_id.prep_order_ids, config) if config else [],
+            'pos.prep.line': self.env['pos.prep.line']._load_pos_data_read(self.prep_order_group_id.prep_order_ids.prep_line_ids, config) if config else [],
+            'pos.prep.order.group': self.env['pos.prep.order.group']._load_pos_data_read(self.prep_order_group_id, config) if config else [],
         }
 
     @api.model
@@ -1470,6 +1483,7 @@ class PosOrderLine(models.Model):
 
     combo_parent_id = fields.Many2one('pos.order.line', string='Combo Parent', index='btree_not_null') # FIXME rename to parent_line_id
     combo_line_ids = fields.One2many('pos.order.line', 'combo_parent_id', string='Combo Lines') # FIXME rename to child_line_ids
+    prep_line_ids = fields.One2many('pos.prep.line', 'pos_order_line_id', string='Preparation lines')
 
     combo_item_id = fields.Many2one('product.combo.item', string='Combo Item')
     is_edited = fields.Boolean('Edited', default=False)
@@ -1490,7 +1504,7 @@ class PosOrderLine(models.Model):
             'product_id', 'discount', 'tax_ids', 'pack_lot_ids', 'customer_note',
             'refunded_qty', 'price_extra', 'full_product_name', 'refunded_orderline_id',
             'combo_parent_id', 'combo_line_ids', 'combo_item_id', 'refund_orderline_ids',
-            'extra_tax_data', 'write_date',
+            'extra_tax_data', 'write_date', 'prep_line_ids',
         ]
 
     @api.model

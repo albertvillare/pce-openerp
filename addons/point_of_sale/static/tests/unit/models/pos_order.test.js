@@ -115,10 +115,8 @@ describe("pos.order", () => {
 
         order.updateLastOrderChange();
 
-        expect(order.prep_order_ids.length).toBe(2);
-        const prepLines = store.models["pos.prep.line"].filter(
-            (pl) => pl.pos_order_line_uuid === firstLine.uuid
-        );
+        expect(order.prep_order_group_id.prep_order_ids.length).toBe(2);
+        const prepLines = firstLine.prep_line_ids || [];
         const totalPrepQty = prepLines.reduce((sum, l) => sum + l.quantity - l.cancelled, 0);
         expect(totalPrepQty).toBe(originalQty + 2);
 
@@ -128,7 +126,7 @@ describe("pos.order", () => {
         firstLine.setQuantity(1);
 
         order.updateLastOrderChange();
-        expect(order.prep_order_ids.length).toBe(2);
+        expect(order.prep_order_group_id.prep_order_ids.length).toBe(2);
         const totalPrepQtyAfterCancelled = prepLines.reduce(
             (sum, l) => sum + l.quantity - l.cancelled,
             0
@@ -142,7 +140,7 @@ describe("pos.order", () => {
         expect(prepLines[1].cancelled).toBe(2);
     });
 
-    test("orderChanges", async () => {
+    test("orderPreparationChanges", async () => {
         const store = await setupPosEnv();
         const order = await getFilledOrder(store);
 
@@ -155,24 +153,22 @@ describe("pos.order", () => {
         const secondLineOriginalQty = secondLine.getQuantity();
 
         //Check order notes and return
-        const changes = order.orderChanges;
-        expect(changes.general_customer_note).toBe("Customer note");
-        expect(changes.internal_note).toBe("Internal note");
-        expect(changes.nbrOfChanges).toBe(firstLineOriginalQty + secondLineOriginalQty);
-        expect(Object.keys(changes.orderlines)).toEqual([firstLine.uuid, secondLine.uuid]);
-        const firstOrderlineChange = changes.orderlines[firstLine.uuid];
+        const changes = order.orderPreparationChanges;
+        expect(changes.generalCustomerNote).toBe("Customer note");
+        expect(changes.internalNote).toBe("Internal note");
+        expect(changes.quantity).toBe(firstLineOriginalQty + secondLineOriginalQty);
+        const firstOrderlineChange = changes.printerData.addedQuantity[0];
         expect(firstOrderlineChange).toEqual({
-            uuid: firstLine.uuid,
             basic_name: firstLine.getProduct().name,
-            isCombo: firstLine.combo_item_id?.id,
+            isCombo: firstLine.combo_item_id?.id || false,
             product_id: firstLine.getProduct().id,
             attribute_value_names: firstLine.attribute_value_ids.map((a) => a.name),
             quantity: firstLineOriginalQty,
-            note: firstLine.getNote(),
-            customer_note: firstLine.getCustomerNote(),
+            note: firstLine.getNote() || false,
+            customer_note: firstLine.getCustomerNote() || false,
             pos_categ_id: firstLine.getProduct().pos_categ_ids[0]?.id ?? 0,
             pos_categ_sequence: firstLine.getProduct().pos_categ_ids[0]?.sequence ?? 0,
-            group: firstLine.getCourse(),
+            group: firstLine.getCourse() || false,
         });
 
         //Check note update and change line quantity
@@ -180,44 +176,43 @@ describe("pos.order", () => {
         secondLine.setQuantity(secondLineOriginalQty + 2);
         firstLine.setNote("Internal line note");
         firstLine.setCustomerNote("Customer line note");
-        const secondChanges = order.orderChanges;
-        const noteUpdate = secondChanges.noteUpdate[firstLine.uuid];
+        const secondChanges = order.orderPreparationChanges;
+        const noteUpdate = secondChanges.printerData.noteUpdate[0];
         expect(noteUpdate.customer_note).toBe("Customer line note");
         expect(noteUpdate.note).toBe("Internal line note");
-        expect(Object.keys(secondChanges.orderlines)).toEqual([secondLine.uuid]);
-        const secondOrderlineChange = secondChanges.orderlines[secondLine.uuid];
+        const secondOrderlineChange = secondChanges.printerData.addedQuantity[0];
         expect(secondOrderlineChange).toEqual({
-            uuid: secondLine.uuid,
             basic_name: secondLine.getProduct().name,
-            isCombo: secondLine.combo_item_id?.id,
+            isCombo: secondLine.combo_item_id?.id || false,
             product_id: secondLine.getProduct().id,
             attribute_value_names: secondLine.attribute_value_ids.map((a) => a.name),
             quantity: 2,
-            note: secondLine.getNote(),
-            customer_note: secondLine.getCustomerNote(),
+            note: secondLine.getNote() || false,
+            customer_note: secondLine.getCustomerNote() || false,
             pos_categ_id: secondLine.getProduct().pos_categ_ids[0]?.id ?? 0,
             pos_categ_sequence: secondLine.getProduct().pos_categ_ids[0]?.sequence ?? 0,
-            group: secondLine.getCourse(),
+            group: secondLine.getCourse() || false,
         });
 
         //Check line delete
         order.updateLastOrderChange();
-        const firstLineUuid = firstLine.uuid;
         const firstLineProduct = firstLine.getProduct();
         const firstLineIsCombo = firstLine.combo_item_id?.id;
         const firstLineAttributes = firstLine.attribute_value_ids.map((a) => a.name);
         order.removeOrderline(firstLine);
-        const deleteLineChanges = order.orderChanges;
-        expect(deleteLineChanges.nbrOfChanges).toBe(firstLineOriginalQty);
-        const deleteOrderlineChange = deleteLineChanges.orderlines[firstLine.uuid];
+        const deleteLineChanges = order.orderPreparationChanges;
+        const deleteOrderlineChange = deleteLineChanges.printerData.removedQuantity[0];
         expect(deleteOrderlineChange).toEqual({
-            uuid: firstLineUuid,
             basic_name: firstLineProduct.name,
-            isCombo: firstLineIsCombo,
+            isCombo: firstLineIsCombo || false,
             product_id: firstLineProduct.id,
             attribute_value_names: firstLineAttributes,
             quantity: -firstLineOriginalQty,
             group: false,
+            note: false,
+            customer_note: false,
+            pos_categ_id: firstLineProduct.pos_categ_ids[0]?.id ?? 0,
+            pos_categ_sequence: firstLineProduct.pos_categ_ids[0]?.sequence ?? 0,
         });
     });
 

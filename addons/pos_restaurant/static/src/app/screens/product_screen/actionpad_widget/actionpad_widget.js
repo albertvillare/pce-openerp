@@ -26,7 +26,7 @@ patch(ActionpadWidget.prototype, {
         );
     },
     get hasChangesToPrint() {
-        let hasChange = this.pos.getOrder().orderChanges;
+        let hasChange = this.pos.getOrder().orderPreparationChanges;
         hasChange =
             hasChange.generalCustomerNote == ""
                 ? true // for the case when removed all general note
@@ -49,10 +49,10 @@ patch(ActionpadWidget.prototype, {
         );
     },
     get displayCategoryCount() {
-        return this.pos.categoryCount.slice(0, 4);
+        return this.pos.getOrder().orderPreparationChanges.categoryCount.slice(0, 4);
     },
     get isCategoryCountOverflow() {
-        if (this.pos.categoryCount.length > 4) {
+        if (this.pos.getOrder().orderPreparationChanges.categoryCount.length > 4) {
             return true;
         }
         return false;

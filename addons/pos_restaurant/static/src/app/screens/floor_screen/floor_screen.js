@@ -1058,18 +1058,8 @@ export class FloorScreen extends Component {
         }
     }
     getChangeCount(table) {
-        // This information in uiState came by websocket
-        // If the table is not synced, we need to count the unsynced orders
-        let changeCount = 0;
-        const tableOrders = this.pos.models["pos.order"].filter(
-            (o) => o.table_id?.id === table.id && !o.finalized
-        );
-
-        for (const order of tableOrders) {
-            const changes = order.orderChanges;
-            changeCount += changes.nbrOfChanges;
-        }
-
+        const order = table.getOrder();
+        const changeCount = order?.orderPreparationChanges?.nbrOfChanges || 0;
         return { changes: changeCount };
     }
     setColor(hasSelectedTable, color, key) {

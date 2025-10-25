@@ -8,12 +8,15 @@ export class DataServiceOptions {
                 condition: (record) =>
                     record.finalized &&
                     typeof record.id === "number" &&
-                    record.pos_session_id !== parseInt(odoo.pos_session_id),
+                    record.pos_session_id !== parseInt(odoo.pos_session_id) &&
+                    !record.prep_order_group_id,
             },
             "pos.order.line": {
                 key: "uuid",
                 condition: (record) =>
-                    record.order_id?.finalized && typeof record.order_id.id === "number",
+                    record.order_id?.finalized &&
+                    typeof record.order_id.id === "number" &&
+                    !record.order_id.prep_order_group_id,
             },
             "pos.payment": {
                 key: "uuid",
@@ -27,14 +30,18 @@ export class DataServiceOptions {
             },
             "pos.prep.order": {
                 key: "uuid",
-                condition: (record) =>
-                    record.pos_order_id?.finalized && typeof record.pos_order_id.id === "number",
+                condition: (record) => !record.prep_order_group_id,
             },
             "pos.prep.line": {
                 key: "uuid",
+                condition: (record) => !record.prep_order_id,
+            },
+            "pos.prep.order.group": {
+                key: "uuid",
                 condition: (record) =>
-                    record.pos_order_line_id?.finalized &&
-                    typeof record.pos_order_line_id.id === "number",
+                    record.pos_order_ids.every(
+                        (order) => order.finalized && typeof order.id === "number"
+                    ),
             },
         };
     }
@@ -48,6 +55,7 @@ export class DataServiceOptions {
             "product.attribute.custom.value",
             "pos.prep.order",
             "pos.prep.line",
+            "pos.prep.order.group",
         ];
     }
 

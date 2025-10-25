@@ -40,6 +40,12 @@ export class PosOrder extends Base {
         if (!this.user_id && this.models["res.users"]) {
             this.user_id = this.user;
         }
+
+        if (!this.prep_order_group_id) {
+            this.prep_order_group_id = this.models["pos.prep.order.group"].create({
+                pos_order_ids: [this],
+            });
+        }
     }
 
     initState() {
@@ -304,205 +310,34 @@ export class PosOrder extends Base {
      * without impacting the other tools.
      */
     updateLastOrderChange(opts = {}) {
-        if (opts.cancelled) {
-            this.prep_order_ids?.forEach((po) =>
-                po.prep_line_ids?.forEach((pl) => (pl.cancelled = pl.quantity))
-            );
-        } else {
-            let prepOrder = null;
-            this.lines.forEach((line) => {
-                line.uiState.last_internal_note = line.getNote();
-                line.uiState.last_customer_note = line.getCustomerNote();
-                const prepLines = this.models["pos.prep.line"].filter(
-                    (l) => l.pos_order_line_uuid === line.uuid
-                );
-                const prepQty = prepLines.reduce((sum, l) => sum + l.quantity - l.cancelled, 0);
-                const lineDiff = line.getQuantity() - prepQty;
-                if (lineDiff !== 0) {
-                    if (lineDiff > 0) {
-                        const order = (prepOrder ||= this.models["pos.prep.order"].create({
-                            pos_order_id: this,
-                        }));
-                        let parent = null;
-                        if (line.combo_parent_id) {
-                            parent = this.models["pos.prep.line"].find(
-                                (l) =>
-                                    l.pos_order_line_uuid === line.combo_parent_id.uuid &&
-                                    l.prep_order_id.uuid === order.uuid
-                            );
-                        }
-                        this.models["pos.prep.line"].create({
-                            prep_order_id: order,
-                            pos_order_line_uuid: line.uuid,
-                            product_id: line.getProduct().id,
-                            quantity: lineDiff,
-                            cancelled: 0,
-                            pos_order_line_id: line,
-                            attribute_value_ids: line.attribute_value_ids,
-                            combo_parent_id: parent,
-                        });
-                    } else {
-                        let toCancel = -lineDiff;
-                        for (const prepLine of prepLines.reverse()) {
-                            const prep_line_qty = prepLine.quantity - prepLine.cancelled;
-                            const cancelQty = Math.min(prep_line_qty, toCancel);
-                            prepLine.cancelled += cancelQty;
-                            toCancel -= cancelQty;
-                            if (toCancel === 0) {
-                                break;
-                            }
-                        }
-                    }
-                }
-                line.setHasChange(false);
-                line.uiState.savedQuantity = line.getQuantity();
-            });
-            this.uiState.last_general_customer_note = this.general_customer_note;
-            this.uiState.last_internal_note = this.internal_note;
-        }
-        this.models["pos.prep.line"]
-            .filter((l) => l.pos_order_line_id === undefined && l.co_prep_line_id === undefined)
-            .forEach((l) => {
-                l.cancelled = l.quantity;
-            });
+        return this.prep_order_group_id.updateLastOrderChange(opts, this);
     }
     changesToOrder(opts = {}) {
-        const toAdd = [];
-        const toRemove = [];
-
         if (opts.cancelled) {
             this.lines.forEach((l) => (l.qty = 0));
         }
 
-        const orderChanges = this.orderChanges;
-        const linesChanges = Object.values(orderChanges.orderlines);
-
-        for (const lineChange of linesChanges) {
-            if (lineChange["quantity"] > 0) {
-                toAdd.push(lineChange);
-            } else {
-                lineChange["quantity"] = Math.abs(lineChange["quantity"]); // we need always positive values.
-                toRemove.push(lineChange);
-            }
-        }
-
+        const orderPreparationChanges = this.orderPreparationChanges;
         return {
-            new: toAdd,
-            cancelled: toRemove,
-            noteUpdate: Object.values(orderChanges.noteUpdate),
-            general_customer_note: orderChanges.general_customer_note,
-            internal_note: orderChanges.internal_note,
+            new: orderPreparationChanges.printerData.addedQuantity,
+            cancelled: orderPreparationChanges.printerData.removedQuantity,
+            noteUpdate: orderPreparationChanges.printerData.noteUpdate,
+            general_customer_note: orderPreparationChanges.generalCustomerNote,
+            internal_note: orderPreparationChanges.internalNote,
         };
     }
-    get orderChanges() {
-        const prepaCategoryIds = this.config_id.preparationCategories;
-        const changes = {};
-        const noteUpdate = {};
-        let changeAbsCount = 0;
-
-        // Compares the orderlines of the order with the last ones sent.
-        // When one of them has changed, we add the change.
-        for (const orderline of this.getOrderlines()) {
-            const product = orderline.getProduct();
-            const lineKey = orderline.uuid;
-            const baseProduct = orderline.combo_parent_id
-                ? orderline.combo_parent_id.product_id
-                : product;
-            const productCategoryIds = baseProduct.parentPosCategIds.filter((id) =>
-                prepaCategoryIds.has(id)
-            );
-
-            if (productCategoryIds.length > 0) {
-                const prepLines = this.models["pos.prep.line"].filter(
-                    (l) => l.pos_order_line_uuid === orderline.uuid
-                );
-                const prepQty = prepLines.reduce((sum, l) => sum + l.quantity - l.cancelled, 0);
-                const quantity = orderline.getQuantity();
-
-                const quantityDiff = quantity - prepQty;
-
-                const lineDetails = {
-                    uuid: orderline.uuid,
-                    basic_name: product.name,
-                    isCombo: orderline.combo_item_id?.id,
-                    product_id: product.id,
-                    attribute_value_names: orderline.attribute_value_ids.map((a) => a.name),
-                    quantity: quantityDiff,
-                    note: orderline.getNote(),
-                    customer_note: orderline.getCustomerNote(),
-                    pos_categ_id: product.pos_categ_ids[0]?.id ?? 0,
-                    pos_categ_sequence: product.pos_categ_ids[0]?.sequence ?? 0,
-                    group: orderline.getCourse(),
-                };
-
-                if (quantityDiff) {
-                    // if note update with qty add
-                    changes[lineKey] = lineDetails;
-                    changeAbsCount += Math.abs(quantityDiff);
-                    orderline.setHasChange(true);
-                } else if (orderline.changeNote) {
-                    lineDetails.quantity = prepQty;
-                    noteUpdate[lineKey] = lineDetails;
-                    orderline.setHasChange(true);
-                } else {
-                    orderline.setHasChange(false);
-                }
-            } else {
-                orderline.setHasChange(false);
-            }
-        }
-        // Checks whether an orderline has been deleted from the order since it
-        // was last sent to the preparation tools. If so we add this to the changes.
-        const posOrderLineUuids = [
-            ...new Set(
-                this.prep_order_ids?.flatMap((o) =>
-                    o.prep_line_ids.map((l) => l.pos_order_line_uuid)
-                )
-            ),
-        ];
-        for (const orderLineUuid of posOrderLineUuids) {
-            if (!this.models["pos.order.line"].getBy("uuid", orderLineUuid)) {
-                const deletedPrepLines = this.models["pos.prep.line"].filter(
-                    (l) => l.pos_order_line_uuid === orderLineUuid
-                );
-                const deletedPrepQty = deletedPrepLines.reduce(
-                    (sum, l) => sum + l.quantity - l.cancelled,
-                    0
-                );
-
-                if (deletedPrepQty === 0) {
-                    continue;
-                }
-
-                if (!changes[orderLineUuid]) {
-                    const orderline = deletedPrepLines[0];
-                    changes[orderLineUuid] = {
-                        uuid: orderLineUuid,
-                        basic_name: orderline.product_id.name,
-                        product_id: orderline.product_id.id,
-                        group: false,
-                        quantity: -deletedPrepQty,
-                        isCombo: orderline.combo_parent_id?.id,
-                        attribute_value_names: orderline.attribute_value_ids.map((a) => a.name),
-                    };
-                    changeAbsCount += Math.abs(deletedPrepQty);
-                } else {
-                    changes[orderLineUuid]["quantity"] -= deletedPrepQty;
-                }
-            }
-        }
-        const result = {
-            nbrOfChanges: changeAbsCount,
-            noteUpdate: noteUpdate,
-            orderlines: changes,
-        };
-        // if `generalCustomerNote` key is present, then there is a change in the generalCustomerNote
+    get orderPreparationChanges() {
+        const result = this.prep_order_group_id.changes;
         if (this.hasGeneralCustomerNoteChanged) {
-            result.general_customer_note = this.general_customer_note;
+            result.generalCustomerNote = this.general_customer_note;
+            result.categoryCount.push({ count: 1, name: _t("Message") });
         }
+
         if (this.hasInternalNoteChanged) {
-            result.internal_note = this.internal_note;
+            result.internalNote = this.internal_note;
+            result.categoryCount.push({ count: 1, name: _t("Message") });
         }
+
         return result;
     }
     isEmpty() {

@@ -130,7 +130,6 @@ patch(PosStore.prototype, {
     },
     handlePreparationHistory(destLine, prepLines) {
         for (const prepLine of prepLines) {
-            prepLine.pos_order_line_uuid = destLine.uuid;
             prepLine.pos_order_line_id = destLine;
         }
     },
@@ -147,10 +146,7 @@ patch(PosStore.prototype, {
             const orphanLine = sourceOrder.lines[0];
             const destinationLine = destOrder?.lines?.find((l) => l.canBeMergedWith(orphanLine));
             let uuid = "";
-            const prepLines = this.models["pos.prep.line"].filter(
-                (l) => l.pos_order_line_uuid === orphanLine.uuid
-            );
-
+            const prepLines = orphanLine.prep_line_ids;
             if (destinationLine) {
                 destinationLine.merge(orphanLine);
                 uuid = destinationLine.uuid;
@@ -320,7 +316,7 @@ patch(PosStore.prototype, {
                 );
                 if (!prepLines.length) {
                     const prepLinesExist = this.models["pos.prep.line"].filter(
-                        (f) => f.pos_order_line_uuid === detail.uuid
+                        (f) => f.pos_order_line_id.id === detail.id
                     );
                     if (prepLinesExist.length) {
                         delete order.uiState.unmerge[detail.uuid];
@@ -384,59 +380,15 @@ patch(PosStore.prototype, {
         const tables = tableIds
             ? this.models["restaurant.table"].readMany(tableIds)
             : this.models["restaurant.table"].getAll();
-        const orders = this.getOpenOrders();
+
         for (const table of tables) {
-            const tableOrders = orders.filter(
-                (order) => order.table_id?.id === table.id && !order.finalized
-            );
-            const qtyChange = tableOrders.reduce(
-                (acc, order) => {
-                    const quantityChange = order.orderChanges;
-                    acc.changed += quantityChange.nbrOfChanges;
-                    return acc;
-                },
-                { changed: 0 }
-            );
-            table.uiState.orderCount = tableOrders.length;
-            table.uiState.changeCount = qtyChange.changed;
-        }
-    },
-    get categoryCount() {
-        const orderChanges = this.getOrder().orderChanges;
-        const linesChanges = orderChanges.orderlines;
-
-        const categories = Object.values(linesChanges).reduce((acc, curr) => {
-            const categories =
-                this.models["product.product"].get(curr.product_id)?.product_tmpl_id
-                    ?.pos_categ_ids || [];
-
-            for (const category of categories.slice(0, 1)) {
-                if (!acc[category.id]) {
-                    acc[category.id] = {
-                        count: curr.quantity,
-                        name: category.name,
-                    };
-                } else {
-                    acc[category.id].count += curr.quantity;
-                }
+            const order = table.getOrder();
+            if (!order) {
+                continue;
             }
 
-            return acc;
-        }, {});
-        const noteCount = ["general_customer_note", "internal_note"].reduce(
-            (count, note) => count + (note in orderChanges ? 1 : 0),
-            0
-        );
-
-        const nbNoteChange = Object.keys(orderChanges.noteUpdate).length;
-        if (nbNoteChange) {
-            categories["noteUpdate"] = { count: nbNoteChange, name: _t("Note") };
+            table.uiState.changeCount = order.orderPreparationChanges.nbrOfChanges;
         }
-
-        return [
-            ...Object.values(categories),
-            ...(noteCount > 0 ? [{ count: noteCount, name: _t("Message") }] : []),
-        ];
     },
     get selectedTable() {
         return this.getOrder()?.table_id;
