@@ -113,9 +113,8 @@ export class SplitBillScreen extends Component {
         const originalOrderName = this._getOrderName(originalOrder);
         const newOrderName = this._getSplitOrderName(originalOrderName);
 
-        const newOrder = this.pos.createNewOrder();
-        const prepOrder = this.pos.models["pos.prep.order"].create({
-            pos_order_id: newOrder,
+        const newOrder = this.pos.createNewOrder({
+            prep_order_group_id: originalOrder.prep_order_group_id,
         });
         newOrder.floating_order_name = newOrderName;
         newOrder.uiState.splittedOrderUuid = curOrderUuid;
@@ -172,34 +171,11 @@ export class SplitBillScreen extends Component {
                 }
 
                 if (line.getQuantity() === this.qtyTracker[line.uuid]) {
+                    line.prep_line_ids.forEach((p) => (p.pos_order_line_id = newLine));
                     lineToDel.push(line);
                 } else {
                     const newQty = line.getQuantity() - this.qtyTracker[line.uuid];
                     line.update({ qty: newQty });
-                }
-
-                const prepLines = this.pos.models["pos.prep.line"].filter(
-                    (l) => l.pos_order_line_uuid === line.uuid
-                );
-                let toDelete = this.qtyTracker[line.uuid];
-                for (const prepLine of prepLines) {
-                    const qty = prepLine.quantity - prepLine.cancelled;
-                    const deletedQty = Math.min(qty, toDelete);
-                    if (deletedQty > 0) {
-                        this.pos.models["pos.prep.line"].create({
-                            prep_order_id: prepOrder,
-                            pos_order_line_uuid: newLine.uuid,
-                            product_id: line.getProduct().id,
-                            quantity: deletedQty,
-                            pos_order_line_id: newLine,
-                            co_prep_line_id: prepLine,
-                        });
-                        prepLine.quantity -= deletedQty;
-                        toDelete -= deletedQty;
-                    }
-                    if (toDelete === 0) {
-                        break;
-                    }
                 }
             }
         }

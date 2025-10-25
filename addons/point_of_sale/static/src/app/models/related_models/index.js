@@ -534,6 +534,12 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
                 this,
                 mapObj(processedModelDefs, (modelName) => new Model(modelName))
             );
+
+            this._dirtyRecords = dynamicModels.reduce((acc, name) => {
+                acc[name] = new Set();
+                return acc;
+            }, {});
+
             this[STORE_SYMBOL] = store;
         }
 

@@ -51,7 +51,7 @@ describe("ORM serialization", () => {
             const keepCommandResult = models.serializeForORM(order, { keepCommands: true });
             const result = models.serializeForORM(order);
             expect(keepCommandResult).toEqual(result);
-            expect(result.lines.length).toBe(1);
+            expect(result.lines.length).toBe(2); // Updated line + relink line in case of order splitting
             expect(result.lines[0][0]).toBe(1);
             expect(result.lines[0][1]).toBe(11);
             expect(result.lines[0][2].qty).toBe(99);

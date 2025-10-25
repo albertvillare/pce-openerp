@@ -32,19 +32,16 @@ export class NoteButton extends Component {
 
     // Update line changes and set them
     async setChanges(selectedOrderline, payload) {
-        var quantity_with_note = 0;
-        const changes = this.pos.getOrder().orderChanges;
-        for (const key in changes.orderlines) {
-            if (changes.orderlines[key].uuid == selectedOrderline.uuid) {
-                quantity_with_note = changes.orderlines[key].quantity;
-                break;
-            }
-        }
-        const saved_quantity = selectedOrderline.qty - quantity_with_note;
-        if (saved_quantity > 0 && quantity_with_note > 0) {
+        const quantityWithNote = selectedOrderline.prep_line_ids.reduce((totalQty, prepLine) => {
+            totalQty += prepLine.quantity;
+            return totalQty;
+        }, 0);
+
+        const saved_quantity = selectedOrderline.qty - quantityWithNote;
+        if (saved_quantity > 0 && quantityWithNote > 0) {
             await this.pos.addLineToCurrentOrder({
                 product_tmpl_id: selectedOrderline.product_id.product_tmpl_id,
-                qty: quantity_with_note,
+                qty: quantityWithNote,
                 note: payload,
             });
             selectedOrderline.qty = saved_quantity;

@@ -42,6 +42,7 @@ export class PosOrder extends models.ServerModel {
         const orderIds = [];
         for (const record of data) {
             delete record.relations_uuid_mapping;
+            delete record.record_dependencies;
             if (record.id) {
                 this.write([record.id], record);
                 orderIds.push(record.id);
