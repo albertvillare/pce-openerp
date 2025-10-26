@@ -1898,7 +1898,6 @@ class TestPointOfSaleFlow(CommonPosTest):
             'amount_tax': 0.0,
             'amount_return': 0.0,
             'to_invoice': False,
-            'last_order_preparation_change': '{}'
         })
 
         order_line = order.lines[0]

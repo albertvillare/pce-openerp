@@ -30,7 +30,7 @@ export class Base extends WithLazyGetterTrap {
      * @param {*} _vals
      */
     setup(_vals) {
-        if (typeof this.id !== "number") {
+        if (typeof this.id !== "number" && this.models._dirtyRecords[this.model.name]) {
             this.models._dirtyRecords[this.model.name].add(this.uuid);
             this._dirty = true;
         }
@@ -49,7 +49,7 @@ export class Base extends WithLazyGetterTrap {
     }
 
     isDirty() {
-        return this._dirty;
+        return Boolean(this._dirty);
     }
 
     formatDateOrTime(field, type = "datetime") {
@@ -107,6 +107,10 @@ export class Base extends WithLazyGetterTrap {
     }
 
     unmarkDirty() {
+        if (!this.models._dirtyRecords[this.model.name]) {
+            return;
+        }
+
         this.models._dirtyRecords[this.model.name].delete(this.uuid);
         this._dirty = false;
     }

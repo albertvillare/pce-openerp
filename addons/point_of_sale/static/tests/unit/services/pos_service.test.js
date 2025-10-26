@@ -153,11 +153,11 @@ describe("pos_store.js", () => {
         expect(store.getOrder().lines[0].qty).toBe(4);
     });
 
-    test("changesToOrderNoPrepCateg", async () => {
+    test("getPreparationChangesNoPrepCateg", async () => {
         const store = await setupPosEnv();
         const order = await getFilledOrder(store);
         store.models["pos.printer"].deleteMany(store.models["pos.printer"].getAll());
-        const orderChange = order.changesToOrder();
+        const orderChange = order.getPreparationChanges();
         expect(orderChange.new.length).toBe(0);
         expect(orderChange.cancelled.length).toBe(0);
     });
@@ -192,7 +192,7 @@ describe("pos_store.js", () => {
         order.lines[1].setNote('[{"text":"Wait","colorIndex":0}]');
 
         order.lines[0].setCustomerNote("Test Orderline Customer Note");
-        const orderChange = order.changesToOrder();
+        const orderChange = order.getPreparationChanges();
 
         const { orderData, changes } = store.generateOrderChange(
             order,

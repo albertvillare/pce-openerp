@@ -13,8 +13,3 @@ class PosSession(models.Model):
         if self.config_id.module_pos_restaurant:
             data += ['restaurant.floor', 'restaurant.table', 'restaurant.order.course', 'pos.course']
         return data
-
-    @api.model
-    def _set_last_order_preparation_change(self, order_ids):
-        for order_id in order_ids:
-            self.env['pos.prep.order']._compute_prep_order(order_id)

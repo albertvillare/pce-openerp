@@ -5,7 +5,7 @@ import { roundCurrency } from "@point_of_sale/app/models/utils/currency";
 import { computeComboItems } from "./utils/compute_combo_items";
 import { accountTaxHelpers } from "@account/helpers/account_tax";
 import { localization } from "@web/core/l10n/localization";
-import { formatDate, serializeDateTime } from "@web/core/l10n/dates";
+import { formatDate } from "@web/core/l10n/dates";
 import { getStrNotes } from "./utils/order_change";
 
 const { DateTime } = luxon;
@@ -53,7 +53,6 @@ export class PosOrder extends Base {
         // !!Keep all uiState in one object!!
         this.uiState = {
             unmerge: {},
-            lastPrints: [],
             lineToRefund: {},
             displayed: true,
             booked: false,
@@ -312,22 +311,12 @@ export class PosOrder extends Base {
     updateLastOrderChange(opts = {}) {
         return this.prep_order_group_id.updateLastOrderChange(opts, this);
     }
-    changesToOrder(opts = {}) {
+
+    getPreparationChanges(opts = {}) {
         if (opts.cancelled) {
             this.lines.forEach((l) => (l.qty = 0));
         }
-
-        const orderPreparationChanges = this.orderPreparationChanges;
-        return {
-            new: orderPreparationChanges.printerData.addedQuantity,
-            cancelled: orderPreparationChanges.printerData.removedQuantity,
-            noteUpdate: orderPreparationChanges.printerData.noteUpdate,
-            general_customer_note: orderPreparationChanges.generalCustomerNote,
-            internal_note: orderPreparationChanges.internalNote,
-        };
-    }
-    get orderPreparationChanges() {
-        const result = this.prep_order_group_id.changes;
+        const result = this.prep_order_group_id.getChanges(opts);
         if (this.hasGeneralCustomerNoteChanged) {
             result.generalCustomerNote = this.general_customer_note;
             result.categoryCount.push({ count: 1, name: _t("Message") });
@@ -337,9 +326,13 @@ export class PosOrder extends Base {
             result.internalNote = this.internal_note;
             result.categoryCount.push({ count: 1, name: _t("Message") });
         }
-
         return result;
     }
+
+    generatePrinterData(opts = { categoryIdsSet: new Set() }) {
+        return this.prep_order_group_id.generatePrinterData(this, opts);
+    }
+
     isEmpty() {
         return this.lines.length === 0;
     }
@@ -918,9 +911,9 @@ export class PosOrder extends Base {
         return !this.currency.isZero(this.orderChange) && this.finalized;
     }
 
-    getOrderData(reprint = false) {
+    getOrderData() {
         return {
-            reprint: reprint,
+            reprint: false,
             pos_reference: this.getName(),
             config_name: this.config_id?.name || this.config.name,
             time: luxon.DateTime.now().toFormat("HH:mm"),

@@ -26,11 +26,11 @@ patch(ActionpadWidget.prototype, {
         );
     },
     get hasChangesToPrint() {
-        let hasChange = this.pos.getOrder().orderPreparationChanges;
+        let hasChange = this.pos.getOrder().getPreparationChanges();
         hasChange =
             hasChange.generalCustomerNote == ""
                 ? true // for the case when removed all general note
-                : hasChange.nbrOfChanges || hasChange.generalCustomerNote;
+                : hasChange.quantity || hasChange.generalCustomerNote;
         return hasChange;
     },
     hasQuantity(order) {
@@ -49,10 +49,10 @@ patch(ActionpadWidget.prototype, {
         );
     },
     get displayCategoryCount() {
-        return this.pos.getOrder().orderPreparationChanges.categoryCount.slice(0, 4);
+        return this.pos.getOrder().getPreparationChanges().categoryCount.slice(0, 4);
     },
     get isCategoryCountOverflow() {
-        if (this.pos.getOrder().orderPreparationChanges.categoryCount.length > 4) {
+        if (this.pos.getOrder().getPreparationChanges().categoryCount.length > 4) {
             return true;
         }
         return false;

@@ -13,23 +13,5 @@ class PosPrepOrder(models.Model):
     uuid = fields.Char(string='Uuid', readonly=True, default=lambda self: str(uuid4()), copy=False)
 
     @api.model
-    def _compute_prep_order(self, order_id):
-        order = self.env['pos.order'].browse(order_id)
-
-        existing_prep_order = self.env['pos.prep.order'].search([('pos_order_id', '=', order.id)], limit=1)
-        if not existing_prep_order:
-            prep_order = self.env['pos.prep.order'].create({
-                'pos_order_id': order.id,
-            })
-            for line in order.lines:
-                self.env['pos.prep.line'].create({
-                    'attribute_value_ids': line.attribute_value_ids.ids,
-                    'product_id': line.product_id.id,
-                    'quantity': line.qty,
-                    'prep_order_id': prep_order.id,
-                    'pos_order_line_id': line.id,
-                })
-
-    @api.model
     def _load_pos_data_domain(self, data, config):
         return [('pos_order_id', 'in', [order['id'] for order in data['pos.order']])]

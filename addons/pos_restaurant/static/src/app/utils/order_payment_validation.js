@@ -31,7 +31,7 @@ patch(OrderPaymentValidation.prototype, {
     async askBeforeValidation() {
         if (
             this.pos.config.module_pos_restaurant &&
-            this.pos.getOrder().orderPreparationChanges.categoryCount.length &&
+            this.pos.getOrder().getPreparationChanges().categoryCount.length &&
             !this.order.isRefund
         ) {
             const confirmed = await ask(this.pos.dialog, {

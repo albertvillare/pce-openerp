@@ -387,7 +387,7 @@ patch(PosStore.prototype, {
                 continue;
             }
 
-            table.uiState.changeCount = order.orderPreparationChanges.nbrOfChanges;
+            table.uiState.changeCount = order.getPreparationChanges().quantity;
         }
     },
     get selectedTable() {
@@ -854,8 +854,7 @@ patch(PosStore.prototype, {
                 noteUpdateTitle: `${course.name} ${_t("fired")}`,
                 printNoteUpdateData: false,
             };
-            this.getOrder().uiState.lastPrints.push(changes);
-            await this.printChanges(this.getOrder(), [changes], false);
+            await this.printChanges(this.getOrder(), [changes]);
         } catch (e) {
             logPosMessage("Store", "printCourseTicket", "Unable to print course", CONSOLE_COLOR, [
                 e,

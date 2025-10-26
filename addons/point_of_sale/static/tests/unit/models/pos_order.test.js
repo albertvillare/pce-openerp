@@ -11,7 +11,6 @@ describe("pos.order", () => {
 
         expect(order.uiState).toEqual({
             unmerge: {},
-            lastPrints: [],
             lineToRefund: {},
             displayed: true,
             booked: false,
@@ -140,7 +139,7 @@ describe("pos.order", () => {
         expect(prepLines[1].cancelled).toBe(2);
     });
 
-    test("orderPreparationChanges", async () => {
+    test("getPreparationChanges", async () => {
         const store = await setupPosEnv();
         const order = await getFilledOrder(store);
 
@@ -153,7 +152,7 @@ describe("pos.order", () => {
         const secondLineOriginalQty = secondLine.getQuantity();
 
         //Check order notes and return
-        const changes = order.orderPreparationChanges;
+        const changes = order.getPreparationChanges();
         expect(changes.generalCustomerNote).toBe("Customer note");
         expect(changes.internalNote).toBe("Internal note");
         expect(changes.quantity).toBe(firstLineOriginalQty + secondLineOriginalQty);
@@ -176,7 +175,7 @@ describe("pos.order", () => {
         secondLine.setQuantity(secondLineOriginalQty + 2);
         firstLine.setNote("Internal line note");
         firstLine.setCustomerNote("Customer line note");
-        const secondChanges = order.orderPreparationChanges;
+        const secondChanges = order.getPreparationChanges();
         const noteUpdate = secondChanges.printerData.noteUpdate[0];
         expect(noteUpdate.customer_note).toBe("Customer line note");
         expect(noteUpdate.note).toBe("Internal line note");
@@ -200,7 +199,7 @@ describe("pos.order", () => {
         const firstLineIsCombo = firstLine.combo_item_id?.id;
         const firstLineAttributes = firstLine.attribute_value_ids.map((a) => a.name);
         order.removeOrderline(firstLine);
-        const deleteLineChanges = order.orderPreparationChanges;
+        const deleteLineChanges = order.getPreparationChanges();
         const deleteOrderlineChange = deleteLineChanges.printerData.removedQuantity[0];
         expect(deleteOrderlineChange).toEqual({
             basic_name: firstLineProduct.name,
