@@ -52,10 +52,13 @@ const deepSerialization = (
         }
         if (X2MANY_TYPES.has(field.type) && record[fieldName]) {
             if (opts.disableRecursive) {
-                uuidMapping[targetModel][record.uuid] ??= {};
-                uuidMapping[record.model.name][record.uuid][fieldName] = record[fieldName].map(
-                    (childRecord) => childRecord.uuid
-                );
+                if (opts.dynamicModels.includes(field.relation)) {
+                    uuidMapping[targetModel][record.uuid] ??= {};
+                    uuidMapping[targetModel][record.uuid][fieldName] = record[fieldName].map(
+                        (childRecord) => childRecord.uuid
+                    );
+                }
+
                 continue;
             }
 
@@ -268,7 +271,7 @@ export const ormSerialization = (record, opts) => {
     for (const [model, dirtyUUIDSet] of Object.entries(record.models._dirtyRecords)) {
         for (const uuid of Array.from(dirtyUUIDSet)) {
             const rec = record.models[model].getBy("uuid", uuid);
-            if (!rec || typeof rec.id !== "number" || serialized[model]?.[uuid]) {
+            if (!rec || serialized[model]?.[uuid]) {
                 continue;
             }
 
@@ -286,7 +289,7 @@ export const ormSerialization = (record, opts) => {
                 { uuidMapping, serialized }
             );
 
-            if (serializedRecords) {
+            if (serializedRecords && typeof serializedRecords.id === "number") {
                 result.record_dependencies[model]["update"].push(serializedRecords);
                 rec.unmarkDirty();
             }

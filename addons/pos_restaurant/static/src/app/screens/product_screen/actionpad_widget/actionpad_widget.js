@@ -25,13 +25,21 @@ patch(ActionpadWidget.prototype, {
             this.pos.router.state.current !== "TicketScreen"
         );
     },
-    get hasChangesToPrint() {
-        let hasChange = this.pos.getOrder().orderPreparationChanges;
-        hasChange =
-            hasChange.generalCustomerNote == ""
-                ? true // for the case when removed all general note
-                : hasChange.nbrOfChanges || hasChange.generalCustomerNote;
-        return hasChange;
+    get displayOrderButton() {
+        const changes = this.currentOrder.preparationChanges;
+        const noteChange = changes.noteChange;
+        const categoryCount = changes.categoryCount.length > 0;
+        return noteChange || categoryCount;
+    },
+    get categoryChanges() {
+        const changes = this.currentOrder.preparationChanges;
+        const categoryCount = [...changes.categoryCount];
+
+        if (changes.noteChange) {
+            categoryCount.unshift({ name: _t("Notes"), count: 1 });
+        }
+
+        return categoryCount;
     },
     hasQuantity(order) {
         if (!order) {
@@ -43,19 +51,10 @@ patch(ActionpadWidget.prototype, {
     get highlightPay() {
         return (
             this.currentOrder?.lines?.length &&
-            !this.hasChangesToPrint &&
+            !this.displayOrderButton &&
             this.hasQuantity(this.currentOrder) &&
             !this.getCourseToFire()
         );
-    },
-    get displayCategoryCount() {
-        return this.pos.getOrder().orderPreparationChanges.categoryCount.slice(0, 4);
-    },
-    get isCategoryCountOverflow() {
-        if (this.pos.getOrder().orderPreparationChanges.categoryCount.length > 4) {
-            return true;
-        }
-        return false;
     },
     get displayFireCourseBtn() {
         const order = this.currentOrder;

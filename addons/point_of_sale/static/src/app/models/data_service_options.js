@@ -24,7 +24,7 @@ export class DataServiceOptions {
                     record.pos_order_id?.finalized && typeof record.pos_order_id.id === "number",
             },
             "product.attribute.custom.value": {
-                key: "id",
+                key: "uuid",
                 condition: (record) =>
                     record.order_id?.finalized && typeof record.order_id.id === "number",
             },
@@ -42,6 +42,10 @@ export class DataServiceOptions {
                     record.pos_order_ids.every(
                         (order) => order.finalized && typeof order.id === "number"
                     ),
+            },
+            "pos.pack.operation.lot": {
+                key: "uuid",
+                condition: (record) => !record.order_id?.finalized && !record.order_id,
             },
         };
     }
@@ -65,6 +69,9 @@ export class DataServiceOptions {
             "pos.order": ["uuid"],
             "pos.order.line": ["uuid"],
             "pos.payment": ["uuid"],
+            "product.attribute.custom.value": ["uuid"],
+            "pos.prep.order.group": ["uuid"],
+            "pos.pack.operation.lot": ["uuid"],
             "product.template": ["pos_categ_ids", "write_date"],
             "product.product": ["pos_categ_ids", "barcode"],
             "account.fiscal.position": ["tax_ids"],

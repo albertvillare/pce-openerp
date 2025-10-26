@@ -25,7 +25,8 @@ export class NoteButton extends Component {
         if (selectedOrderline) {
             this.setChanges(selectedOrderline, payload);
         } else {
-            this.pos.getOrder().setGeneralCustomerNote(payload);
+            const order = this.pos.getOrder();
+            order.general_customer_note = payload;
         }
         return { confirmed: typeof payload === "string", inputNote: payload };
     }

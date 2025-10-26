@@ -5,7 +5,7 @@ import { roundCurrency } from "@point_of_sale/app/models/utils/currency";
 import { computeComboItems } from "./utils/compute_combo_items";
 import { accountTaxHelpers } from "@account/helpers/account_tax";
 import { localization } from "@web/core/l10n/localization";
-import { formatDate, serializeDateTime } from "@web/core/l10n/dates";
+import { formatDate } from "@web/core/l10n/dates";
 import { getStrNotes } from "./utils/order_change";
 
 const { DateTime } = luxon;
@@ -53,7 +53,6 @@ export class PosOrder extends Base {
         // !!Keep all uiState in one object!!
         this.uiState = {
             unmerge: {},
-            lastPrints: [],
             lineToRefund: {},
             displayed: true,
             booked: false,
@@ -303,43 +302,19 @@ export class PosOrder extends Base {
     get hasChange() {
         return this.lines.some((l) => l.uiState.hasChange);
     }
-    /**
-     * This function is called after the order has been successfully sent to the preparation tool(s).
-     * In the future, this status should be separated between the different preparation tools,
-     * so that if one of them returns an error, it is possible to send the information back to it
-     * without impacting the other tools.
-     */
+
+    get preparationChanges() {
+        return this.prep_order_group_id.getChanges({ order: this });
+    }
+
     updateLastOrderChange(opts = {}) {
         return this.prep_order_group_id.updateLastOrderChange(opts, this);
     }
-    changesToOrder(opts = {}) {
-        if (opts.cancelled) {
-            this.lines.forEach((l) => (l.qty = 0));
-        }
 
-        const orderPreparationChanges = this.orderPreparationChanges;
-        return {
-            new: orderPreparationChanges.printerData.addedQuantity,
-            cancelled: orderPreparationChanges.printerData.removedQuantity,
-            noteUpdate: orderPreparationChanges.printerData.noteUpdate,
-            general_customer_note: orderPreparationChanges.generalCustomerNote,
-            internal_note: orderPreparationChanges.internalNote,
-        };
+    generatePrinterData(opts = { categoryIdsSet: new Set() }) {
+        return this.prep_order_group_id.generatePrinterData(this, opts);
     }
-    get orderPreparationChanges() {
-        const result = this.prep_order_group_id.changes;
-        if (this.hasGeneralCustomerNoteChanged) {
-            result.generalCustomerNote = this.general_customer_note;
-            result.categoryCount.push({ count: 1, name: _t("Message") });
-        }
 
-        if (this.hasInternalNoteChanged) {
-            result.internalNote = this.internal_note;
-            result.categoryCount.push({ count: 1, name: _t("Message") });
-        }
-
-        return result;
-    }
     isEmpty() {
         return this.lines.length === 0;
     }
@@ -918,9 +893,9 @@ export class PosOrder extends Base {
         return !this.currency.isZero(this.orderChange) && this.finalized;
     }
 
-    getOrderData(reprint = false) {
+    getOrderData() {
         return {
-            reprint: reprint,
+            reprint: false,
             pos_reference: this.getName(),
             config_name: this.config_id?.name || this.config.name,
             time: luxon.DateTime.now().toFormat("HH:mm"),
@@ -943,23 +918,6 @@ export class PosOrder extends Base {
                 line.price_type === "original" &&
                 !(line.combo_line_ids?.length || line.combo_parent_id)
         );
-    }
-
-    get hasGeneralCustomerNoteChanged() {
-        const hasChanged = this.uiState.last_general_customer_note !== this.general_customer_note;
-        if (hasChanged && !this.isDirty()) {
-            this.uiState.last_general_customer_note = this.general_customer_note;
-            return false;
-        }
-        return hasChanged;
-    }
-    get hasInternalNoteChanged() {
-        const hasChanged = this.uiState.last_internal_note !== this.internal_note;
-        if (hasChanged && !this.isDirty()) {
-            this.uiState.internal_note = this.internal_note;
-            return false;
-        }
-        return hasChanged;
     }
 }
 

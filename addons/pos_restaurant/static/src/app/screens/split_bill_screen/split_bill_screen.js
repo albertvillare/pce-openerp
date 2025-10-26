@@ -190,6 +190,7 @@ export class SplitBillScreen extends Component {
         this.pos.selectedOrderUuid = null;
         this.pos.setOrder(newOrder);
         this.back();
+        return newOrder;
     }
 
     setLineQtyStr(line) {
