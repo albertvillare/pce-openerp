@@ -10,7 +10,7 @@ class BlogPostPageOptionPlugin extends Plugin {
                 template: "website_blog.blogPostPageOption",
                 selector: "main:has(#o_wblog_index_content)",
                 editableOnly: false,
-                title: _t("Blogs Page"),
+                title: _t("Blogs Design"),
                 groups: ["website.group_website_designer"],
             },
         ],
