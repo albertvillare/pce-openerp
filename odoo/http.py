@@ -560,6 +560,21 @@ def serialize_exception(exception, *, message=None, arguments=None):
     }
 
 
+def serialize_exception_like_json2(controller_endpoint):
+    """
+    A decorator for controllers that are type='http' but wish for the
+    same exception handling as type='json2': a sensible http status and
+    the actual exception+traceback serialized as json in the body.
+    """
+    def _serialize_exception_like_json2(*args, **kwargs):
+        try:
+            return controller_endpoint(*args, **kwargs)
+        except Exception as exc:
+            exc.error_response = Json2Dispatcher.handle_error(request.dispatcher, exc)
+            raise
+    return _serialize_exception_like_json2
+
+
 # =========================================================
 # File Streaming
 # =========================================================
