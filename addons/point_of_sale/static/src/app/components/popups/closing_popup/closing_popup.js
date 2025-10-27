@@ -82,14 +82,15 @@ export class ClosePosPopup extends Component {
     getInitialState() {
         const initialState = { notes: "", payments: {} };
         if (this.pos.config.cash_control) {
-            initialState.payments[this.props.default_cash_details.id] = {
-                counted: "0",
+            const defaultCash = this.props.default_cash_details;
+            initialState.payments[defaultCash.id] = {
+                counted: this.env.utils.formatCurrency(defaultCash.amount, false),
             };
         }
         this.props.non_cash_payment_methods.forEach((pm) => {
             if (pm.type === "bank") {
                 initialState.payments[pm.id] = {
-                    counted: this.env.utils.formatCurrency(pm.amount, false),
+                    counted: this.env.utils.formatCurrency(pm.amount || 0, false),
                 };
             }
         });
