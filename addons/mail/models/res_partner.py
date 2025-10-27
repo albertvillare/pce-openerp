@@ -143,14 +143,22 @@ class Partner(models.Model):
             ('mail_message_id.res_id', '!=', 0),
         ], limit=100)
         found = defaultdict(list)
-        for message in notifications.mail_message_id:
+        for message in notifications.mail_message_id.filtered(lambda m: m.model and m.res_id):
             found[message.model].append(message.res_id)
         existing = {
             model: set(self.env[model].browse(ids).exists().ids)
             for model, ids in found.items()
         }
-        notifications = notifications.filtered(lambda n: n.mail_message_id.res_id in existing[n.mail_message_id.model])
-        return notifications.mail_message_id._message_notification_format()
+        valid = notifications.filtered(
+            lambda n: (
+                not n.mail_message_id.model or not n.mail_message_id.res_id or
+                n.mail_message_id.res_id in existing[n.mail_message_id.model]
+            )
+        )
+        lost = notifications - valid
+        if lost:
+            lost.unlink()
+        return valid.mail_message_id._message_notification_format()
 
     def _get_channels_as_member(self):
         """Returns the channels of the partner."""
