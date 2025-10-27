@@ -2265,9 +2265,281 @@ class WebsiteSale(payment_portal.PaymentPortal):
             return
         visitor_sudo = request.env['website.visitor']._get_visitor_from_request()
         if visitor_sudo:
+<<<<<<< 224aec2308bb7725bbba238037ba874c393a2e3b
             domain = [('visitor_id', '=', visitor_sudo.id)]
             if product_id:
                 domain += [('product_id', '=', int(product_id))]
+||||||| c27d978ade9bcbea056933d8fb8b5a924e983bde
+            request.env['website.track'].sudo().search([('visitor_id', '=', visitor_sudo.id), ('product_id', '=', product_id)]).unlink()
+        return {}
+
+
+class PaymentPortal(payment_portal.PaymentPortal):
+
+    def _validate_transaction_for_order(self, transaction, sale_order_id):
+        """
+        Perform final checks against the transaction & sale_order.
+        Override me to apply payment unrelated checks & processing
+        """
+        return
+
+    @http.route(
+        '/shop/payment/transaction/<int:order_id>', type='json', auth='public', website=True
+    )
+    def shop_payment_transaction(self, order_id, access_token, **kwargs):
+        """ Create a draft transaction and return its processing values.
+
+        :param int order_id: The sales order to pay, as a `sale.order` id
+        :param str access_token: The access token used to authenticate the request
+        :param dict kwargs: Locally unused data passed to `_create_transaction`
+        :return: The mandatory values for the processing of the transaction
+        :rtype: dict
+        :raise: ValidationError if the invoice id or the access token is invalid
+        """
+        # Check the order id and the access token
+        try:
+            order_sudo = self._document_check_access('sale.order', order_id, access_token)
+        except MissingError as error:
+            raise error
+        except AccessError:
+            raise ValidationError(_("The access token is invalid."))
+
+        if order_sudo.state == "cancel":
+            raise ValidationError(_("The order has been canceled."))
+
+        try:  # prevent concurrent payments by putting a database-level lock on the SO
+            request.env.cr.execute(
+                f'SELECT 1 FROM sale_order WHERE id = {order_sudo.id} FOR NO KEY UPDATE NOWAIT'
+            )
+        except DatabaseError as e:
+            if e.pgcode != psycopg2_errors_LockNotAvailable:
+                raise
+            raise UserError(_("Payment is already being processed."))
+
+        kwargs.update({
+            'reference_prefix': None,  # Allow the reference to be computed based on the order
+            'partner_id': order_sudo.partner_invoice_id.id,
+            'sale_order_id': order_id,  # Include the SO to allow Subscriptions to tokenize the tx
+        })
+        kwargs.pop('custom_create_values', None)  # Don't allow passing arbitrary create values
+        if not kwargs.get('amount'):
+            kwargs['amount'] = order_sudo.amount_total
+
+        compare_amounts = order_sudo.currency_id.compare_amounts
+        if compare_amounts(kwargs['amount'], order_sudo.amount_total):
+            raise ValidationError(_("The cart has been updated. Please refresh the page."))
+        amount_paid = sum(
+            tx.amount for tx in order_sudo.transaction_ids if tx.state in ('authorized', 'done')
+        )
+        if compare_amounts(amount_paid, order_sudo.amount_total) == 0:
+            raise UserError(_("The cart has already been paid. Please refresh the page."))
+
+        tx_sudo = self._create_transaction(
+            custom_create_values={'sale_order_ids': [Command.set([order_id])]}, **kwargs,
+        )
+
+        # Store the new transaction into the transaction list and if there's an old one, we remove
+        # it until the day the ecommerce supports multiple orders at the same time.
+        last_tx_id = request.session.get('__website_sale_last_tx_id')
+        last_tx = request.env['payment.transaction'].browse(last_tx_id).sudo().exists()
+        if last_tx:
+            PaymentPostProcessing.remove_transactions(last_tx)
+        request.session['__website_sale_last_tx_id'] = tx_sudo.id
+
+        self._validate_transaction_for_order(tx_sudo, order_id)
+
+        return tx_sudo._get_processing_values()
+
+
+class CustomerPortal(portal.CustomerPortal):
+    def _sale_reorder_get_line_context(self):
+        return {}
+
+    @http.route('/my/orders/reorder_modal_content', type='json', auth='public', website=True)
+    def _get_saleorder_reorder_content_modal(self, order_id, access_token):
+        try:
+            sale_order = self._document_check_access('sale.order', order_id, access_token=access_token)
+        except (AccessError, MissingError):
+            return request.redirect('/my')
+
+        pricelist = request.env['website'].get_current_website().get_current_pricelist()
+        currency = pricelist.currency_id
+        result = {
+            'currency': {
+                'symbol': currency.symbol,
+                'decimal_places': currency.decimal_places,
+                'position': currency.position,
+            },
+            'products': [],
+        }
+        for line in sale_order.order_line:
+            if line.display_type:
+                continue
+            if line._is_delivery():
+                continue
+            combination = line.product_id.product_template_attribute_value_ids | line.product_no_variant_attribute_value_ids
+            res = {
+                'product_template_id': line.product_id.product_tmpl_id.id,
+                'product_id': line.product_id.id,
+                'combination': combination.ids,
+                'no_variant_attribute_values': [
+                    { # Same input format as provided by product configurator
+                        'value': ptav.id,
+                    } for ptav in line.product_no_variant_attribute_value_ids
+                ],
+                'product_custom_attribute_values': [
+                    { # Same input format as provided by product configurator
+                        'custom_product_template_attribute_value_id': pcav.custom_product_template_attribute_value_id.id,
+                        'custom_value': pcav.custom_value,
+                    } for pcav in line.product_custom_attribute_value_ids
+                ],
+                'type': line.product_id.type,
+                'name': line.name_short,
+                'description_sale': line.product_id.description_sale or '' + line._get_sale_order_line_multiline_description_variants(),
+                'qty': line.product_uom_qty,
+                'add_to_cart_allowed': line.with_user(request.env.user).sudo()._is_reorder_allowed(),
+                'has_image': bool(line.product_id.image_128),
+            }
+            if res['add_to_cart_allowed']:
+                res['combinationInfo'] = line.product_id.product_tmpl_id.with_context(**self._sale_reorder_get_line_context())\
+                    ._get_combination_info(combination, res['product_id'], res['qty'], pricelist)
+=======
+            request.env['website.track'].sudo().search([('visitor_id', '=', visitor_sudo.id), ('product_id', '=', product_id)]).unlink()
+        return {}
+
+
+class PaymentPortal(payment_portal.PaymentPortal):
+
+    def _validate_transaction_for_order(self, transaction, sale_order_id):
+        """
+        Perform final checks against the transaction & sale_order.
+        Override me to apply payment unrelated checks & processing
+        """
+        return
+
+    @http.route(
+        '/shop/payment/transaction/<int:order_id>', type='json', auth='public', website=True
+    )
+    def shop_payment_transaction(self, order_id, access_token, **kwargs):
+        """ Create a draft transaction and return its processing values.
+
+        :param int order_id: The sales order to pay, as a `sale.order` id
+        :param str access_token: The access token used to authenticate the request
+        :param dict kwargs: Locally unused data passed to `_create_transaction`
+        :return: The mandatory values for the processing of the transaction
+        :rtype: dict
+        :raise: ValidationError if the invoice id or the access token is invalid
+        """
+        # Check the order id and the access token
+        try:
+            order_sudo = self._document_check_access('sale.order', order_id, access_token)
+        except MissingError as error:
+            raise error
+        except AccessError:
+            raise ValidationError(_("The access token is invalid."))
+
+        if order_sudo.state == "cancel":
+            raise ValidationError(_("The order has been canceled."))
+
+        try:  # prevent concurrent payments by putting a database-level lock on the SO
+            request.env.cr.execute(
+                f'SELECT 1 FROM sale_order WHERE id = {order_sudo.id} FOR NO KEY UPDATE NOWAIT'
+            )
+        except DatabaseError as e:
+            if e.pgcode != psycopg2_errors_LockNotAvailable:
+                raise
+            raise UserError(_("Payment is already being processed."))
+
+        kwargs.update({
+            'reference_prefix': None,  # Allow the reference to be computed based on the order
+            'partner_id': order_sudo.partner_invoice_id.id,
+            'sale_order_id': order_id,  # Include the SO to allow Subscriptions to tokenize the tx
+        })
+        kwargs.pop('custom_create_values', None)  # Don't allow passing arbitrary create values
+        if not kwargs.get('amount'):
+            kwargs['amount'] = order_sudo.amount_total
+
+        compare_amounts = order_sudo.currency_id.compare_amounts
+        if compare_amounts(kwargs['amount'], order_sudo.amount_total):
+            raise ValidationError(_("The cart has been updated. Please refresh the page."))
+        amount_paid = sum(
+            tx.amount for tx in order_sudo.transaction_ids if tx.state in ('authorized', 'done')
+        )
+        if compare_amounts(amount_paid, order_sudo.amount_total) == 0:
+            raise UserError(_("The cart has already been paid. Please refresh the page."))
+
+        tx_sudo = self._create_transaction(
+            custom_create_values={'sale_order_ids': [Command.set([order_id])]}, **kwargs,
+        )
+
+        # Store the new transaction into the transaction list and if there's an old one, we remove
+        # it until the day the ecommerce supports multiple orders at the same time.
+        last_tx_id = request.session.get('__website_sale_last_tx_id')
+        last_tx = request.env['payment.transaction'].browse(last_tx_id).sudo().exists()
+        if last_tx:
+            PaymentPostProcessing.remove_transactions(last_tx)
+        request.session['__website_sale_last_tx_id'] = tx_sudo.id
+
+        self._validate_transaction_for_order(tx_sudo, order_id)
+
+        return tx_sudo._get_processing_values()
+
+
+class CustomerPortal(portal.CustomerPortal):
+    def _sale_reorder_get_line_context(self):
+        return {}
+
+    @http.route('/my/orders/reorder_modal_content', type='json', auth='public', website=True)
+    def _get_saleorder_reorder_content_modal(self, order_id, access_token):
+        try:
+            sale_order = self._document_check_access(
+                'sale.order', order_id, access_token=access_token,
+            ).with_user(request.env.user).sudo()
+        except (AccessError, MissingError):
+            return request.redirect('/my')
+
+        pricelist = request.env['website'].get_current_website().get_current_pricelist()
+        currency = pricelist.currency_id
+        result = {
+            'currency': {
+                'symbol': currency.symbol,
+                'decimal_places': currency.decimal_places,
+                'position': currency.position,
+            },
+            'products': [],
+        }
+        for line in sale_order.order_line:
+            if line.display_type:
+                continue
+            if line._is_delivery():
+                continue
+            combination = line.product_id.product_template_attribute_value_ids | line.product_no_variant_attribute_value_ids
+            res = {
+                'product_template_id': line.product_id.product_tmpl_id.id,
+                'product_id': line.product_id.id,
+                'combination': combination.ids,
+                'no_variant_attribute_values': [
+                    { # Same input format as provided by product configurator
+                        'value': ptav.id,
+                    } for ptav in line.product_no_variant_attribute_value_ids
+                ],
+                'product_custom_attribute_values': [
+                    { # Same input format as provided by product configurator
+                        'custom_product_template_attribute_value_id': pcav.custom_product_template_attribute_value_id.id,
+                        'custom_value': pcav.custom_value,
+                    } for pcav in line.product_custom_attribute_value_ids
+                ],
+                'type': line.product_id.type,
+                'name': line.name_short,
+                'description_sale': line.product_id.description_sale or '' + line._get_sale_order_line_multiline_description_variants(),
+                'qty': line.product_uom_qty,
+                'add_to_cart_allowed': line.with_user(request.env.user).sudo()._is_reorder_allowed(),
+                'has_image': bool(line.product_id.image_128),
+            }
+            if res['add_to_cart_allowed']:
+                res['combinationInfo'] = line.product_id.product_tmpl_id.with_context(**self._sale_reorder_get_line_context())\
+                    ._get_combination_info(combination, res['product_id'], res['qty'], pricelist)
+>>>>>>> a9c4681b82ff751e48e97e68ac8a33e1192e7cae
             else:
                 domain += [('product_id.product_tmpl_id', '=', int(product_template_id))]
             request.env['website.track'].sudo().search(domain).unlink()
