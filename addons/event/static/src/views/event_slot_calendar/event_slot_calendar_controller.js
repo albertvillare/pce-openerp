@@ -8,6 +8,7 @@ import { useService } from "@web/core/utils/hooks";
 const { DateTime } = luxon;
 
 export class EventSlotCalendarController extends CalendarController {
+    static template = "event.EventSlotCalendarController";
 
     setup() {
         super.setup();
@@ -104,6 +105,22 @@ export class EventSlotCalendarController extends CalendarController {
             },
             title: _t("New Slot"),
         };
+    }
+
+    onClickAddButton() {
+        this.action.doAction(
+            {
+                type: "ir.actions.act_window",
+                name: _t("New Slot"),
+                res_model: "event.slot",
+                views: [[false, "form"]],
+                target: "new",
+            },
+            {
+                additionalContext: this.props.context,
+                onClose: () => this.model.load(),
+            }
+        );
     }
 
     /**
