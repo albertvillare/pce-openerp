@@ -154,7 +154,7 @@
             --NavBar-entry-color--hover: var(--NavBar-entry-color, #{$o-navbar-entry-color});
         }
 
-        .o_nav_entry, .dropdown-toggle:not([disabled]) {
+        .o_nav_entry, .dropdown-toggle:not(:disabled) {
             background: var(--NavBar-entry-backgroundColor, #{$o-navbar-background});
             border: $border-width solid transparent;
 
