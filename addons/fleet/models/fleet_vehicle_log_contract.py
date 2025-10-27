@@ -49,7 +49,7 @@ class FleetVehicleLogContract(models.Model):
          ('open', 'Running'),
          ('expired', 'Expired'),
          ('closed', 'Cancelled')
-        ], 'Status', default='open',
+        ], 'Status', default='futur',
         help='Choose whether the contract is still valid or not',
         tracking=True,
         copy=False)
@@ -101,8 +101,7 @@ class FleetVehicleLogContract(models.Model):
                 record.days_left = -1
                 record.expires_today = False
 
-    def write(self, vals):
-        res = super(FleetVehicleLogContract, self).write(vals)
+    def _update_state(self, vals):
         if 'start_date' in vals or 'expiration_date' in vals:
             date_today = fields.Date.today()
             future_contracts, running_contracts, expired_contracts = self.env[self._name], self.env[self._name], self.env[self._name]
@@ -118,6 +117,17 @@ class FleetVehicleLogContract(models.Model):
             expired_contracts.action_expire()
         if vals.get('expiration_date') or vals.get('user_id'):
             self.activity_reschedule(['fleet.mail_act_fleet_contract_to_renew'], date_deadline=vals.get('expiration_date'), new_user_id=vals.get('user_id'))
+
+    def write(self, vals):
+        res = super().write(vals)
+        self._update_state(vals)
+        return res
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        res = super().create(vals_list)
+        for contract, values in zip(res, vals_list):
+            contract._update_state(values)
         return res
 
     def action_close(self):
@@ -131,6 +141,9 @@ class FleetVehicleLogContract(models.Model):
 
     def action_expire(self):
         self.write({'state': 'expired'})
+
+    def action_reactivate(self):
+        self.write({'state': 'futur', 'expiration_date': self.expiration_date})
 
     @api.model
     def scheduler_manage_contract_expiration(self):
