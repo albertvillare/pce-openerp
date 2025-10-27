@@ -20,7 +20,7 @@ export function assignGetter(obj, data) {
             },
         ])
     );
-    Object.defineProperties(obj, properties);
+    return Object.defineProperties(obj, properties);
 }
 
 export function assignIn(obj, data, keys = Object.keys(data)) {

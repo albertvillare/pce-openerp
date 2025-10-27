@@ -7,3 +7,4 @@ from . import rtc
 from . import search
 from . import settings
 from . import voice
+from . import webclient

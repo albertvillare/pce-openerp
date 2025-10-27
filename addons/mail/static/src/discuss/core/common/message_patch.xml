@@ -19,5 +19,10 @@
                 />
             </div>
         </xpath>
+        <xpath expr="(//*[@name='starred'])" position="after">
+            <small t-if="message.child_ids.length and env.messageReplies and !env.inMessageRepliesPanel" class="cursor-pointer" t-on-click="() => this.env.messageReplies.toggle(message)">
+                <small class="o-xsmaller text-muted text-nowrap" t-att-title="repliesIndicatorTitle"><t t-out="message.child_ids.length"/> <i class="fa fa-reply-all"/></small>
+            </small>
+        </xpath>
     </t>
 </templates>
