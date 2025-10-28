@@ -117,5 +117,16 @@
         <field name="email">no-reply@indeed.com</field>
         <field name="regex">^([^ ]+ [^ ]+)</field>
     </record>
+
+    <!-- Job Tags -->
+    <record id="multi_site_job_tag" model="hr.job.tag">
+        <field name="name">Multi-Site</field>
+    </record>
+    <record id="cross_departmental_job_tag" model="hr.job.tag">
+        <field name="name">Cross-Departmental</field>
+    </record>
+    <record id="recruiter_sourced_job_tag" model="hr.job.tag">
+        <field name="name">Recruiter Sourced</field>
+    </record>
 </data>
 </odoo>
