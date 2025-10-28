@@ -143,13 +143,14 @@ export class CartPage extends Component {
         const basicTicketImage = this.selfOrder.config.basic_receipt
             ? await this.generateTicketImage(true)
             : null;
-        await this.selfOrder.data.call("pos.order", action, [
-            [order.id],
-            destination,
-            mail_template_id,
-            fullTicketImage,
-            basicTicketImage,
-        ]);
+        await rpc("/pos-self-order/action_send_self_order_receipt_mail", {
+            access_token: this.selfOrder.access_token,
+            order_id: [order.id],
+            email: destination,
+            mail_template_id: mail_template_id,
+            ticket_image: fullTicketImage,
+            basic_image: basicTicketImage,
+        });
     }
 
     selectTableDependingOnMode(table) {
