@@ -9,6 +9,7 @@ import {
 import { DateTimeInput } from "@web/core/datetime/datetime_input";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { _t } from "@web/core/l10n/translation";
+import { deepEqual } from "@web/core/utils/objects";
 const { DateTime } = luxon;
 
 const DATE_OPTIONS = [
@@ -183,34 +184,37 @@ export class DateFilterDropdown extends Component {
     }
 
     update(value) {
+        let newFilterValue;
         switch (value.type) {
             case "relative":
-                this.props.update({ type: "relative", period: value.id });
+                newFilterValue = { type: "relative", period: value.id };
                 break;
             case "month":
-                this.props.update(this.selectedValues.month);
+                newFilterValue = this.selectedValues.month;
                 break;
             case "quarter":
-                this.props.update(this.selectedValues.quarter);
+                newFilterValue = this.selectedValues.quarter;
                 break;
             case "year":
-                this.props.update(this.selectedValues.year);
+                newFilterValue = this.selectedValues.year;
                 break;
             case "range": {
                 const { from, to } = this.selectedValues.range;
-                if (from && to) {
-                    // Ensure 'to' is after 'from'
-                    if (DateTime.fromISO(from) > DateTime.fromISO(to)) {
-                        this.selectedValues.range.to = from;
-                        this.selectedValues.range.from = to;
-                    }
+                if (from && to && DateTime.fromISO(from) > DateTime.fromISO(to)) {
+                    this.selectedValues.range.to = from;
+                    this.selectedValues.range.from = to;
                 }
-                this.props.update(this.selectedValues.range);
+                newFilterValue = this.selectedValues.range;
                 break;
             }
             default:
-                this.props.update(undefined);
+                newFilterValue = undefined;
         }
+
+        if (deepEqual(newFilterValue, this.props.value)) {
+            return;
+        }
+        this.props.update(newFilterValue);
     }
 
     dateFrom() {
