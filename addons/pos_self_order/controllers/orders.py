@@ -158,9 +158,16 @@ class PosSelfOrderController(http.Controller):
     @http.route('/pos-self-order/get-user-data', auth='public', type='jsonrpc', website=True)
     def get_orders_by_access_token(self, access_token, order_access_tokens, table_identifier=None):
         pos_config = self._verify_pos_config(access_token)
+<<<<<<< 69f4a434999fe79ec50b8dd545d7180a9ac91434
         session = pos_config.current_session_id
         table = pos_config.env["restaurant.table"].search([('identifier', '=', table_identifier)], limit=1)
+||||||| 91133cf41bb5e75c1aa9b185233700924f107c45
+=======
+        table = pos_config.env["restaurant.table"].search([('identifier', '=', table_identifier)], limit=1)
+        domain = False
+>>>>>>> 62d6c9dee45f46db2bb720261fd175b47cfcd541
 
+<<<<<<< 69f4a434999fe79ec50b8dd545d7180a9ac91434
         if not table_identifier:
             domain = Domain.FALSE
         else:
@@ -173,14 +180,51 @@ class PosSelfOrderController(http.Controller):
         for data in order_access_tokens:
             domain |= Domain([
                 ('access_token', '=', data.get('access_token')),
+||||||| 91133cf41bb5e75c1aa9b185233700924f107c45
+        domain = [
+            Domain([
+                ('access_token', '=', data['access_token']),
+=======
+        if not table_identifier or pos_config.self_ordering_pay_after == 'each':
+            domain = [(False, '=', True)]
+        else:
+            domain = ['&', '&',
+                ('table_id', '=', table.id),
+                ('state', '=', 'draft'),
+                ('access_token', 'not in', [data.get('access_token') for data in order_access_tokens])
+            ]
+
+        for data in order_access_tokens:
+            domain = Domain.OR([domain, ['&',
+                ('access_token', '=', data['access_token']),
+>>>>>>> 62d6c9dee45f46db2bb720261fd175b47cfcd541
                 '|',
                 ('write_date', '>', data.get('write_date')),
+<<<<<<< 69f4a434999fe79ec50b8dd545d7180a9ac91434
                 ('state', '!=', data.get('state'))
             ])
             domain |= Domain('access_token', '=', data.get('access_token')) \
                 & Domain('write_date', '>', data.get('write_date'))
 
         orders = session.order_ids.filtered_domain(domain)
+||||||| 91133cf41bb5e75c1aa9b185233700924f107c45
+                ('state', '!=', data.get('state')),
+            ]) for data in order_access_tokens
+        ]
+
+        domain = Domain.OR(domain) if domain else False
+        if not domain:
+            return {}
+
+        # Do not use session.order_ids, it may fail if there is shared sessions
+        orders = pos_config.env['pos.order'].search(domain)
+=======
+                ('state', '!=', data.get('state')),
+            ]])
+
+        # Do not use session.order_ids, it may fail if there is shared sessions
+        orders = pos_config.env['pos.order'].search(domain)
+>>>>>>> 62d6c9dee45f46db2bb720261fd175b47cfcd541
         if not orders:
             return {}
 
