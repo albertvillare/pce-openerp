@@ -1,3 +1,6 @@
+import hmac
+import pprint
+
 from werkzeug.exceptions import BadRequest, Forbidden
 
 from odoo import http
@@ -5,8 +8,9 @@ from odoo.exceptions import ValidationError
 from odoo.http import request
 
 from odoo.addons.payment.logging import get_payment_logger
+from odoo.addons.payment_toss_payments import const
 
-_logger = get_payment_logger(__name__)
+_logger = get_payment_logger(__name__, const.SENSITIVE_KEYS)
 
 
 class TossPaymentsController(http.Controller):
@@ -15,54 +19,54 @@ class TossPaymentsController(http.Controller):
     _webhook_url = '/payment/toss-payments/webhook'
 
     @http.route(_success_url, type='http', auth='public')
-    def _handleValidationSuccess(self, **payment_data):
+    def _toss_payments_success_return(self, **data):
         """ Process payment after validation from Toss SDK is successful.
 
-        This controller endpoint should be accessed via Toss SDK's successUrl redirection. The
-        method handles payment using Toss API.
+        The method handles payment using Toss API.
 
-        :param dict payment_data: The dict data of successUrl's query parameter.
+        :param dict data: The dict data of successUrl's query parameter.
         Expected keys = ["orderId", "paymentKey", "amount"]
         """
-        tx_sudo = request.env['payment.transaction'].sudo() \
-            ._search_by_reference('toss_payments', payment_data)
-
+        _logger.info(
+            "Handling redirection from Toss Payments with data:\n%s", pprint.pformat(data)
+        )
+        tx_sudo = request.env['payment.transaction'].sudo()._search_by_reference(
+            'toss_payments', data
+        )
         if not tx_sudo:
-            _logger.error("Cannot find matching payment trasaction using reference: %s",
-                          payment_data.get('orderId'))
-            return request.redirect('/payment/status')
+            return
 
         # Need payment_data validation before sending payment confirmation request because the
         # amount data can be manipulated from the client side.
-        tx_sudo._validate_amount({'totalAmount': payment_data.get("amount")})
-        if tx_sudo.state == 'error':  # Amount validation fails; should not send API request
-            return request.redirect('/payment/status')
+        tx_sudo._validate_amount({'totalAmount': data.get("amount")})
+        if tx_sudo.state != 'error':  # Amount validation fails; should not send API request
+            try:
+                payment_data = tx_sudo._send_api_request('POST', '/v1/payments/confirm', json=data)
+            except ValidationError as e:
+                tx_sudo._set_error(e)
+            else:
+                tx_sudo._process('toss_payments', payment_data)
 
-        try:
-            res = tx_sudo._send_api_request('POST', '/v1/payments/confirm', json=payment_data)
-        except ValidationError as e:
-            tx_sudo._set_error(e)
-            return request.redirect('/payment/status')
-
-        tx_sudo._process('toss_payments', res)
         return request.redirect('/payment/status')
 
     @http.route(_fail_url, type='http', auth='public')
-    def _handleValidationFail(self, **error_data):
+    def _toss_payments_fail_return(self, **error_data):
         """ Handle unsuccessful validation from Toss SDK.
 
         :param dict error_data: The dict data of successUrl's query parameter.
         Expected keys = ["code", "message", "orderId"]
         """
-        tx_sudo = request.env['payment.transaction'].sudo() \
-            ._search_by_reference('toss_payments', error_data)
-
+        _logger.info(
+            "Handling redirection from Toss Payments with data:\n%s", pprint.pformat(error_data)
+        )
+        tx_sudo = request.env['payment.transaction'].sudo()._search_by_reference(
+            'toss_payments', error_data
+        )
         if not tx_sudo:
-            _logger.error("Cannot find matching payment trasaction using reference: %s",
-                          error_data.get('orderId'))
-            return request.redirect('/payment/status')
+            return
 
-        tx_sudo._set_error(error_data.get('message'))
+        message = f"{error_data.get('message')} ({error_data.get('code')})"
+        tx_sudo._set_error(message)
 
         return request.redirect('/payment/status')
 
@@ -78,19 +82,20 @@ class TossPaymentsController(http.Controller):
         :rtype: str
         """
         request_data = request.get_json_data()
-        eventType = request_data.get('eventType')
-
-        if eventType == 'PAYMENT_STATUS_CHANGED':
+        _logger.info(
+            "Notification received from Toss Payments with data:\n%s", pprint.pformat(request_data)
+        )
+        event_type = request_data.get('eventType')
+        if event_type in const.HANDLED_WEBHOOK_EVENTS:
             payment_data = request_data.get('data')
-            tx_sudo = request.env['payment.transaction'].sudo() \
-                ._search_by_reference('toss_payments', payment_data)
-            self._verify_signature(tx_sudo, payment_data)
-            tx_sudo._apply_updates(payment_data)
-            return 'OK'
+            tx_sudo = request.env['payment.transaction'].sudo()._search_by_reference(
+                'toss_payments', payment_data
+            )
+            if tx_sudo:
+                self._verify_signature(tx_sudo, payment_data)
+                tx_sudo._process('toss_payments', payment_data)
 
-        _logger.warning("Webhook endpoint received unknown event %s", eventType)
-        msg = "Unrecognized event type"
-        raise BadRequest(msg)
+        return request.make_json_response('')
 
     @staticmethod
     def _verify_signature(tx_sudo, payment_data):
@@ -105,12 +110,12 @@ class TossPaymentsController(http.Controller):
         if payment_data.get('status') == 'EXPIRED':
             return
 
-        if not (payment_secret := payment_data.get('secret')):
-            msg = "Received payment data with missing signature"
-            _logger.warning(msg)
-            raise Forbidden(msg)
+        received_signature = payment_data.get('secret')
+        if not received_signature:
+            _logger.warning("Received notification with missing signature.")
+            raise Forbidden()
 
-        if tx_sudo.toss_payments_payment_secret != payment_secret:
-            msg = "Received payment data with invalid signature"
-            _logger.warning(msg)
-            raise Forbidden(msg)
+        expected_signature = tx_sudo.toss_payments_payment_secret
+        if not hmac.compare_digest(received_signature, expected_signature):
+            _logger.warning("Received notification with invalid signature.")
+            raise Forbidden()

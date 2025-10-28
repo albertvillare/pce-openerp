@@ -28,3 +28,8 @@ PAYMENT_STATUS_MAPPING = {
     'canceled': ('EXPIRED'),
     'error': ('ABORTED'),
 }
+
+# Events that are handled by the webhook.
+HANDLED_WEBHOOK_EVENTS = [
+    'PAYMENT_STATUS_CHANGED',
+]

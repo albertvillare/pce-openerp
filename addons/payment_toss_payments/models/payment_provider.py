@@ -11,7 +11,7 @@ from odoo.addons.payment.logging import get_payment_logger
 from odoo.addons.payment_toss_payments import const
 from odoo.addons.payment_toss_payments.controllers.main import TossPaymentsController
 
-_logger = get_payment_logger(__name__)
+_logger = get_payment_logger(__name__, const.SENSITIVE_KEYS)
 
 
 class PaymentProvider(models.Model):
@@ -123,4 +123,4 @@ class PaymentProvider(models.Model):
         if self.code != 'toss_payments':
             return super()._parse_response_error(response)
 
-        return response.get('message') or response.get('code') or ""
+        return f"{response.json().get('message')} ({response.json().get('code')})"
