@@ -2,10 +2,11 @@
 
 from lxml import etree
 
-from odoo import Command, tools
+from odoo import tools
 from odoo.exceptions import ValidationError
 from odoo.tests import tagged
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
+
 
 @tagged('post_install', '-at_install', 'post_install_l10n')
 class TestEfakturCoretax(AccountTestInvoicingCommon):
@@ -25,6 +26,40 @@ class TestEfakturCoretax(AccountTestInvoicingCommon):
         cls.partner_a.write({"l10n_id_pkp": True, "l10n_id_kode_transaksi": "04", "vat": "1234567890123457", "country_id": cls.env.ref('base.id').id})
         cls.tax_sale_a.amount = 11.0
         cls.tax_incl = cls.env['account.tax'].create({"name": "tax include 11", "type_tax_use": "sale", "amount": 11.0, "price_include": True})
+
+        company_id = cls.company_data['company'].id
+        cls.luxury_tax = cls.env['account.tax'].create(
+            {
+                "name": "luxury tax",
+                "type_tax_use": "sale",
+                "amount": 12.0,
+                "tax_group_id": cls.env.ref(f'account.{company_id}_l10n_id_tax_group_luxury_goods').id
+            }
+        )
+        cls.non_luxury_tax = cls.env['account.tax'].create(
+            {
+                "name": "non luxury tax",
+                "type_tax_use": "sale",
+                "amount": 12.0,
+                "tax_group_id": cls.env.ref(f'account.{company_id}_l10n_id_tax_group_non_luxury_goods').id
+            }
+        )
+        cls.stlg_tax = cls.env['account.tax'].create(
+            {
+                "name": "stlg tax",
+                "type_tax_use": "sale",
+                "amount": 20.0,
+                "tax_group_id": cls.env.ref(f'account.{company_id}_l10n_id_tax_group_stlg').id
+            }
+        )
+        cls.zero_tax = cls.env['account.tax'].create(
+            {
+                "name": "zero tax",
+                "type_tax_use": "sale",
+                "amount": 0.0,
+                "tax_group_id": cls.env.ref(f'account.{company_id}_l10n_id_tax_group_0').id
+            }
+        )
 
         path = "l10n_id_efaktur_coretax/tests/results/sample.xml"
         with tools.file_open(path, mode='rb') as test_file:
@@ -134,6 +169,78 @@ class TestEfakturCoretax(AccountTestInvoicingCommon):
 
         with self.assertRaisesRegex(ValidationError, "does not contain any taxes"):
             out_invoice_no_tax.download_efaktur()
+
+        # Report invoice contains luxury and non-luxury
+        out_invoice_luxury_non_luxury = self.env['account.move'].create({
+            'move_type': 'out_invoice',
+            'partner_id': self.partner_a.id,
+            'invoice_date': '2019-05-01',
+            'date': '2019-05-01',
+            'invoice_line_ids': [
+                (0, 0, {'name': 'line1', 'price_unit': 100000, 'quantity': 1, 'tax_ids': [self.luxury_tax.id, self.non_luxury_tax.id]})
+            ],
+        })
+        out_invoice_luxury_non_luxury.action_post()
+
+        with self.assertRaises(ValidationError) as cm:
+            out_invoice_luxury_non_luxury.download_efaktur()
+        msg = str(cm.exception)
+        self.assertIn("can only have one tax rate group (excluding STLG)", msg)
+        self.assertIn("Luxury-Goods and Non-Luxury-Goods taxes", msg)
+
+        # Report invoice contains stlg and non-luxury
+        out_invoice_stlg_non_luxury = self.env['account.move'].create({
+            'move_type': 'out_invoice',
+            'partner_id': self.partner_a.id,
+            'invoice_date': '2019-05-01',
+            'date': '2019-05-01',
+            'invoice_line_ids': [
+                (0, 0, {'name': 'line1', 'price_unit': 100000, 'quantity': 1, 'tax_ids': [self.non_luxury_tax.id, self.stlg_tax.id]})
+            ],
+        })
+        out_invoice_stlg_non_luxury.action_post()
+
+        with self.assertRaises(ValidationError) as cm:
+            out_invoice_stlg_non_luxury.download_efaktur()
+        msg = str(cm.exception)
+        self.assertIn("has STLG tax but missing the required Luxury-Goods tax", msg)
+        self.assertIn("Non-Luxury-Goods and STLG taxes.", msg)
+
+        # Report invoice with code other than 07/08 with zero rate tax
+        out_invoice_zero_tax = self.env['account.move'].create({
+            'move_type': 'out_invoice',
+            'partner_id': self.partner_a.id,
+            'invoice_date': '2019-05-01',
+            'date': '2019-05-01',
+            'invoice_line_ids': [
+                (0, 0, {'name': 'line1', 'price_unit': 100000, 'quantity': 1, 'tax_ids': [self.zero_tax.id]})
+            ],
+            'l10n_id_kode_transaksi': '04',
+        })
+        out_invoice_zero_tax.action_post()
+
+        with self.assertRaises(ValidationError) as cm:
+            out_invoice_zero_tax.download_efaktur()
+        msg = str(cm.exception)
+        self.assertIn("Zero-rated or Exempt", msg)
+
+        # Report invoice with code 07/08 with not zero rate tax
+        out_invoice_zero_tax_2 = self.env['account.move'].create({
+            'move_type': 'out_invoice',
+            'partner_id': self.partner_a.id,
+            'invoice_date': '2019-05-01',
+            'date': '2019-05-01',
+            'invoice_line_ids': [
+                (0, 0, {'name': 'line1', 'price_unit': 100000, 'quantity': 1, 'tax_ids': [self.non_luxury_tax.id]})
+            ],
+            'l10n_id_kode_transaksi': '07',
+        })
+        out_invoice_zero_tax_2.action_post()
+
+        with self.assertRaises(ValidationError) as cm:
+            out_invoice_zero_tax_2.download_efaktur()
+        msg = str(cm.exception)
+        self.assertIn("must always have tax amount 0", msg)
 
     def test_download_efaktur_invalid_customer(self):
         """ Test to ensure conditions related to customers are enforced when downloading E-Faktur """
@@ -271,57 +378,20 @@ class TestEfakturCoretax(AccountTestInvoicingCommon):
 
         self.assertXmlTreeEqual(result_tree, expected_tree)
 
-    def test_efaktur_xml_trx_01(self):
-        """ Test result of regular valid invoice with 04 transaction code.
-
-        Expected is OtherTaxBase=TaxBase and VATRate follows the actual amount of the tax
-        """
-
-        out_invoice = self.env["account.move"].create({
-            'move_type': 'out_invoice',
-            'partner_id': self.partner_a.id,
-            'invoice_date': '2019-05-01',
-            'date': '2019-05-01',
-            'invoice_line_ids': [
-                (0, 0, {'product_id': self.product_a.id, 'name': 'line1', 'price_unit': 100000, 'quantity': 1})
-            ],
-            'l10n_id_kode_transaksi': '01',
-        })
-        out_invoice.action_post()
-        out_invoice.download_efaktur()
-
-        result_tree = etree.fromstring(out_invoice.l10n_id_coretax_document._generate_efaktur_invoice())
-        expected_tree = self.with_applied_xpath(
-            etree.fromstring(self.sample_xml),
-            '''
-            <xpath expr="//TrxCode" position="replace">
-                <TrxCode>01</TrxCode>
-            </xpath>
-            <xpath expr="//OtherTaxBase" position="replace">
-                <OtherTaxBase>100000.00</OtherTaxBase>
-            </xpath>
-            <xpath expr="//VATRate" position="replace">
-                <VATRate>11.0</VATRate>
-            </xpath>
-
-            '''
-        )
-
-        self.assertXmlTreeEqual(result_tree, expected_tree)
-
     def test_efaktur_xml_trx_07(self):
         """ Test that with transaction code 07, if we fill in the AddInfo, FacilityStamp, and
         CustomDoc. These components in XML should be filled as a result.
 
         Result of test should also work for code 08
         """
+
         out_invoice = self.env["account.move"].create({
             'move_type': 'out_invoice',
             'partner_id': self.partner_a.id,
             'invoice_date': '2019-05-01',
             'date': '2019-05-01',
             'invoice_line_ids': [
-                (0, 0, {'product_id': self.product_a.id, 'name': 'line1', 'price_unit': 100000, 'quantity': 1})
+                (0, 0, {'product_id': self.product_a.id, 'name': 'line1', 'price_unit': 100000, 'quantity': 1, 'tax_ids': [self.zero_tax.id]})
             ],
             'l10n_id_kode_transaksi': '07',
             'l10n_id_coretax_add_info_07': 'TD.00505',
@@ -348,10 +418,10 @@ class TestEfakturCoretax(AccountTestInvoicingCommon):
                 <OtherTaxBase>100000.00</OtherTaxBase>
             </xpath>
             <xpath expr="//VATRate" position="replace">
-                <VATRate>11.0</VATRate>
+                <VATRate>0.0</VATRate>
             </xpath>
             <xpath expr="//VAT" position="replace">
-                <VAT>11000.00</VAT>
+                <VAT>0.00</VAT>
             </xpath>
             <xpath expr="//CustomDoc" position="replace">
                 <CustomDoc>custom doc</CustomDoc>
@@ -427,8 +497,8 @@ class TestEfakturCoretax(AccountTestInvoicingCommon):
                         <Qty>1.0</Qty>
                         <TotalDiscount>0.00</TotalDiscount>
                         <TaxBase>100000.00</TaxBase>
-                        <OtherTaxBase>100000.00</OtherTaxBase>
-                        <VATRate>11.0</VATRate>
+                        <OtherTaxBase>91666.67</OtherTaxBase>
+                        <VATRate>12</VATRate>
                         <VAT>11000.00</VAT>
                         <STLGRate>0.0</STLGRate>
                         <STLG>0.00</STLG>
@@ -445,7 +515,7 @@ class TestEfakturCoretax(AccountTestInvoicingCommon):
         """ Test XML content of an invoice containing multiple invoice lines (which also includes
         a "description" line.
 
-        Expected to see multiple <GoodService> within <ListOfGoodService> tag and the 
+        Expected to see multiple <GoodService> within <ListOfGoodService> tag and the
         line should be excluded from the XML description
         """
         product_2 = self.env['product.product'].create({'name': "Product B"})
@@ -492,18 +562,7 @@ class TestEfakturCoretax(AccountTestInvoicingCommon):
         self.assertXmlTreeEqual(result_tree, expected_tree)
 
     def test_efaktur_xml_luxury_goods(self):
-        """ Test that when selling product that involves the luxury good tax, STLGRate and STLG
-        should be filled in """
-
-        company_id = self.company_data['company'].id
-        luxury_tax = self.env['account.tax'].create(
-            {
-                "name": "luxury tax",
-                "type_tax_use": "sale",
-                "amount": 20.0,
-                "tax_group_id": self.env.ref(f'account.{company_id}_l10n_id_tax_group_luxury_goods').id
-            }
-        )
+        """ Test that when selling product that involves the luxury good tax"""
 
         out_invoice = self.env["account.move"].create({
             'move_type': 'out_invoice',
@@ -511,9 +570,9 @@ class TestEfakturCoretax(AccountTestInvoicingCommon):
             'invoice_date': '2019-05-01',
             'date': '2019-05-01',
             'invoice_line_ids': [
-                (0, 0, {'product_id': self.product_a.id, 'name': 'line1', 'price_unit': 100000, 'quantity': 1, 'tax_ids': [luxury_tax.id, self.tax_sale_a.id]}),
+                (0, 0, {'product_id': self.product_a.id, 'name': 'line1', 'price_unit': 100000, 'quantity': 1, 'tax_ids': [self.luxury_tax.id]}),
             ],
-            'l10n_id_kode_transaksi': '01',
+            'l10n_id_kode_transaksi': '04',
         })
         out_invoice.action_post()
         out_invoice.download_efaktur()
@@ -523,13 +582,53 @@ class TestEfakturCoretax(AccountTestInvoicingCommon):
             etree.fromstring(self.sample_xml),
             '''
             <xpath expr="//TrxCode" position="replace">
-                <TrxCode>01</TrxCode>
+                <TrxCode>04</TrxCode>
             </xpath>
             <xpath expr="//OtherTaxBase" position="replace">
                 <OtherTaxBase>100000.00</OtherTaxBase>
             </xpath>
+            <xpath expr="//VAT" position="replace">
+                <VAT>12000.00</VAT>
+            </xpath>
             <xpath expr="//VATRate" position="replace">
-                <VATRate>11.0</VATRate>
+                <VATRate>12</VATRate>
+            </xpath>
+            '''
+        )
+        self.assertXmlTreeEqual(result_tree, expected_tree)
+
+    def test_efaktur_xml_luxury_goods_stlg(self):
+        """ Test that when selling product that involves the luxury good tax, STLGRate and STLG
+        should be filled in """
+
+        out_invoice = self.env["account.move"].create({
+            'move_type': 'out_invoice',
+            'partner_id': self.partner_a.id,
+            'invoice_date': '2019-05-01',
+            'date': '2019-05-01',
+            'invoice_line_ids': [
+                (0, 0, {'product_id': self.product_a.id, 'name': 'line1', 'price_unit': 100000, 'quantity': 1, 'tax_ids': [self.luxury_tax.id, self.stlg_tax.id]}),
+            ],
+            'l10n_id_kode_transaksi': '04',
+        })
+        out_invoice.action_post()
+        out_invoice.download_efaktur()
+
+        result_tree = etree.fromstring(out_invoice.l10n_id_coretax_document._generate_efaktur_invoice())
+        expected_tree = self.with_applied_xpath(
+            etree.fromstring(self.sample_xml),
+            '''
+            <xpath expr="//TrxCode" position="replace">
+                <TrxCode>04</TrxCode>
+            </xpath>
+            <xpath expr="//OtherTaxBase" position="replace">
+                <OtherTaxBase>100000.00</OtherTaxBase>
+            </xpath>
+            <xpath expr="//VAT" position="replace">
+                <VAT>12000.00</VAT>
+            </xpath>
+            <xpath expr="//VATRate" position="replace">
+                <VATRate>12</VATRate>
             </xpath>
             <xpath expr="//STLGRate" position="replace">
                 <STLGRate>20.0</STLGRate>
@@ -545,7 +644,7 @@ class TestEfakturCoretax(AccountTestInvoicingCommon):
         """ Test to ensure that we are always using the address of the
         customer(partner_id) on the invoice while some legal fields
         (Is PKP, VAT, Document type, document number, ..) should use from main contact """
-        
+
         partner_a_invoice = self.env['res.partner'].create({
             "name": "partner_a invoice",
             "type": "invoice",
@@ -580,10 +679,10 @@ class TestEfakturCoretax(AccountTestInvoicingCommon):
         )
 
         self.assertXmlTreeEqual(result_tree, expected_tree)
-    
+
     def test_efaktur_tax_include(self):
         """ Test when tax configuration is tax included in price should affect price calculation """
-        
+
         # create invoice containing this
         move = self.env["account.move"].create({
             'move_type': 'out_invoice',
