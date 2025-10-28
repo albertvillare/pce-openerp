@@ -45,6 +45,7 @@ class StockRule(models.Model):
     _description = "Stock Rule"
     _order = "sequence, id"
     _check_company_auto = True
+    _check_company_domain = models.check_company_domain_child_of
 
     @api.model
     def default_get(self, fields):
@@ -118,17 +119,17 @@ class StockRule(models.Model):
                 vals['name'] = _("%s (copy)", rule.name)
         return vals_list
 
-    @api.constrains('company_id')
-    def _check_company_consistency(self):
-        for rule in self:
-            route = rule.route_id
-            if route.company_id and rule.company_id.id != route.company_id.id:
-                raise ValidationError(_(
-                    "Rule %(rule)s belongs to %(rule_company)s while the route belongs to %(route_company)s.",
-                    rule=rule.display_name,
-                    rule_company=rule.company_id.display_name,
-                    route_company=route.company_id.display_name,
-                ))
+    # @api.constrains('company_id')
+    # def _check_company_consistency(self):
+    #     for rule in self:
+    #         route = rule.route_id
+    #         if route.company_id and rule.company_id.id != route.company_id.id:
+    #             raise ValidationError(_(
+    #                 "Rule %(rule)s belongs to %(rule_company)s while the route belongs to %(route_company)s.",
+    #                 rule=rule.display_name,
+    #                 rule_company=rule.company_id.display_name,
+    #                 route_company=route.company_id.display_name,
+    #             ))
 
     @api.onchange('picking_type_id')
     def _onchange_picking_type(self):

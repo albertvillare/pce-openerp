@@ -190,6 +190,15 @@ class ResCompany(models.Model):
             company.sudo()._create_per_company_picking_types()
             company.sudo()._create_per_company_rules()
             company.sudo()._set_per_company_inter_company_locations(inter_company_location)
+            # Create inter-branch location when there are companies with the same parent, if not exists.
+            if company.parent_id and self.env['res.company'].search_count(['|', ('id', '=', company.parent_id.id), ('parent_id', '=', company.parent_id.id), ('id', '!=', company.id)]):
+                inter_branch_location = self.env['stock.location'].search_count([('usage', '=', 'transit'), ('company_id', '=', company.parent_id.id)], limit=1)
+                if not inter_branch_location:
+                    self.env['stock.location'].sudo().create({
+                        'name': _('Inter-branches transit for %(company_name)s', company_name=company.parent_id.name),
+                        'usage': 'transit',
+                        'company_id': company.parent_id.id,
+                    })
         if modules.module.current_test:
             self.env['stock.warehouse'].sudo().create([{'company_id': company.id} for company in companies])
         return companies
@@ -213,3 +222,16 @@ class ResCompany(models.Model):
     def _get_text_validation(self, confirmation_type):
         self.ensure_one()
         return bool(self.stock_text_confirmation and self.stock_confirmation_type == confirmation_type)
+
+    def _get_nearest_parent(self, other_company):
+        self.ensure_one()
+        other_company.ensure_one()
+        self_path = self.parent_path.split('/')
+        other_path = other_company.parent_path.split('/')
+        common_path = []
+        for self_parent, other_parent in zip(self_path, other_path):
+            if self_parent and self_parent == other_parent:
+                common_path.append(self_parent)
+            else:
+                break
+        return self.env['res.company'].browse(int(common_path[-1])) if common_path else self.env['res.company']
