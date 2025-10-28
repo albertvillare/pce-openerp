@@ -95,7 +95,7 @@ class TossPaymentsController(http.Controller):
                 self._verify_signature(tx_sudo, payment_data)
                 tx_sudo._process('toss_payments', payment_data)
 
-        return request.make_json_response('')
+        return ''
 
     @staticmethod
     def _verify_signature(tx_sudo, payment_data):
@@ -106,8 +106,11 @@ class TossPaymentsController(http.Controller):
         :return: None
         :raise Forbidden: If the payment secret keys don't match.
         """
-        # Expired event might not have secret if we never initiated the payment flow
-        if payment_data.get('status') == 'EXPIRED':
+        # Expired event might not have secret if we never initiated the payment flow. Also aborted
+        # event has the secret, but our implementation would not capture the secret in the case of
+        # API call validation error (See _toss_payments_success_return()). In these two cases, we
+        # skip the verification.
+        if payment_data.get('status') in const.VERIFICATION_EXEMPT_STATUSES:
             return
 
         received_signature = payment_data.get('secret')

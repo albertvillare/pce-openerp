@@ -29,6 +29,12 @@ PAYMENT_STATUS_MAPPING = {
     'error': ('ABORTED'),
 }
 
+# Event statuses to skip secret key verification
+VERIFICATION_EXEMPT_STATUSES = [
+    'EXPIRED',
+    'ABORTED',
+]
+
 # Events that are handled by the webhook.
 HANDLED_WEBHOOK_EVENTS = [
     'PAYMENT_STATUS_CHANGED',
