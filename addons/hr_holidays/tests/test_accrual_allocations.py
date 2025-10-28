@@ -3,14 +3,20 @@ from freezegun import freeze_time
 from datetime import date
 from dateutil.relativedelta import relativedelta
 from psycopg2 import IntegrityError
+import logging
 
 from odoo import Command
 from odoo.exceptions import UserError
 from odoo.tests import tagged, Form
 from odoo.exceptions import ValidationError
 from odoo.tools import mute_logger
+from odoo.addons.hr_holidays.models.hr_employee_base import call_number_inc 
+from odoo.addons.hr_holidays.models.hr_leave_type import call_get_alloc_data_number_inc 
+from odoo.addons.hr_holidays.models.hr_leave_allocation import call_process_accrual_number_inc 
 
 from odoo.addons.hr_holidays.tests.common import TestHrHolidaysCommon
+
+_logger = logging.getLogger(__name__)
 
 
 @tagged('post_install', '-at_install', 'accruals')
@@ -4014,3 +4020,237 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
         self.assertEqual(allocation_data[self.employee_emp][0][1]['virtual_remaining_leaves'], 28, "The carryover did not expire yet so the remaining leaves should be 28")
         allocation_data = leave_type.get_allocation_data(self.employee_emp, '2031-09-01')
         self.assertEqual(allocation_data[self.employee_emp][0][1]['virtual_remaining_leaves'], 23, "The carryover expired after 6 month so the remaining leaves should be 23")
+
+    def _form_get_allocation_sample(self, leave_type, accrual_plan, date_from, date_to=False):
+        with Form(self.env['hr.leave.allocation'], 'hr_holidays.hr_leave_allocation_view_form_manager') as f:
+            f.name = 'Accrual allocation for employee'
+            f.allocation_type = 'accrual'
+            f.accrual_plan_id = accrual_plan
+            f.employee_id = self.employee_emp
+            f.holiday_status_id = leave_type
+            f.date_from = date_from
+            if date_to:
+                f.date_to = date_to
+        return f.record
+
+    def _get_leave_type_day_sample0(self):
+        return self.env['hr.leave.type'].create({
+            'name': 'Test Leave Type',
+            'time_type': 'leave',
+            'requires_allocation': 'yes',
+            'allocation_validation_type': 'no_validation',
+            'request_unit': 'day',
+        })
+
+    def _get_accrual_plan_sample0(self, accrued_days, accrued_gain_time, max_leaves=0):
+        return self.env['hr.leave.accrual.plan'].create({
+            'name': 'Accrual Plan For Test',
+            'is_based_on_worked_time': False,
+            'accrued_gain_time': accrued_gain_time,
+            'carryover_date': 'allocation',
+            'level_ids': [Command.create({
+                'start_count': 0,
+                'added_value_type': 'day',
+                'added_value': accrued_days,
+                'frequency': 'monthly',
+                'action_with_unused_accruals': 'all',
+                'cap_accrued_time': max_leaves > 0,
+                'maximum_leave': max_leaves,
+            })],
+        })
+
+    def _take_leave(self, leave_type, start, end):
+        leave = self.env['hr.leave'].create({
+            'name': 'Leave',
+            'employee_id': self.employee_emp.id,
+            'holiday_status_id': leave_type.id,
+            'request_date_from': start,
+            'request_date_to': end,
+        })
+        leave.action_validate()
+        return leave
+
+    def test_modify_cap_accrued_days(self):
+        """
+        Assert the virtual remaining leaves drops to `maximum_leave` when setting `cap_accrued_time` to `True` and
+        the virtual remaining leaves was bigger than `maximum_leave`
+        """
+        with freeze_time('2022-01-01'):
+            accrued_days = 2
+            accrual_plan = self._get_accrual_plan_sample0(accrued_days, 'end')
+            leave_type_day = self._get_leave_type_day_sample0()
+            allocation = self._form_get_allocation_sample(leave_type_day, accrual_plan, '2020-01-01')
+            allocation.action_approve()
+
+            allocation._update_accrual()
+            self.assert_virtual_leaves_equal(leave_type_day, 24 * accrued_days, self.employee_emp)
+            self.assert_virtual_leaves_equal(leave_type_day, 25 * accrued_days, self.employee_emp, date='2022-02-01')
+
+            self.env['hr.leave.accrual.level'].search([('id', 'in', accrual_plan.level_ids.ids)]).update(
+                {'cap_accrued_time': True, 'maximum_leave': 21})
+            self.assert_virtual_leaves_equal(leave_type_day, 21, self.employee_emp, date='2022-02-01')
+
+        with freeze_time('2022-02-01'):
+            allocation._update_accrual()
+            self.assert_virtual_leaves_equal(leave_type_day, 21, self.employee_emp)
+
+    def test_modify_cap_accrued_days_with_leaves(self):
+        """
+        Same as `test_modify_cap_accrued_days`, but adding leaves in the computation
+        """
+        with freeze_time('2022-01-01'):
+            accrued_days = 2
+            accrual_plan = self._get_accrual_plan_sample0(accrued_days, 'end')
+            leave_type_day = self._get_leave_type_day_sample0()
+            allocation = self._form_get_allocation_sample(leave_type_day, accrual_plan, '2020-01-01')
+            allocation.action_approve()
+
+            allocation._update_accrual()
+            self.assert_virtual_leaves_equal(leave_type_day, before_leave_days := 24 * accrued_days, self.employee_emp)
+            # 35 days leave
+            self._take_leave(leave_type_day, '2022-01-03', '2022-02-18')
+            # 10 days leave
+            self._take_leave(leave_type_day, '2022-03-07', '2022-03-18')
+
+        with freeze_time('2022-03-01'):
+            allocation._update_accrual()
+            # before_leave_days - 35 days (first leave) + 2 months accrual
+            self.assert_virtual_leaves_equal(leave_type_day, after_leave := before_leave_days - 35 + 2 * accrued_days, self.employee_emp)
+            self.env['hr.leave.accrual.level'].search([('id', 'in', accrual_plan.level_ids.ids)]).update(
+                {'cap_accrued_time': True, 'maximum_leave': 21})
+            self.assert_virtual_leaves_equal(leave_type_day, min(after_leave, 21), self.employee_emp)
+
+        with freeze_time('2022-04-01'):
+            allocation._update_accrual()
+            after_leave2 = min(after_leave, 21) - 10
+            self.assert_virtual_leaves_equal(leave_type_day, min(after_leave2 + accrued_days, 21), self.employee_emp)
+            self.assert_virtual_leaves_equal(leave_type_day, min(after_leave2 + 12 * accrued_days, 21), self.employee_emp, date='2023-03-01')
+
+    def _test_get_allocation_actual_future_leaves(self, add_future_leave):
+        """
+        Assert the virtual remaining leaves of the employee allocation are not frozen while taking multiple leaves
+        and using `get_allocation_data` with the `target_date` parameter set in the future.
+        :param add_future_leave: adds another leave in the future (which shouldn't be taken into account) or not
+        """
+        with freeze_time('2022-01-01'):
+            accrual_plan = self._get_accrual_plan_sample0(2, 'end', 10)
+            leave_type_day = self._get_leave_type_day_sample0()
+            allocation = self._form_get_allocation_sample(leave_type_day, accrual_plan, '2019-01-01')
+
+            allocation._update_accrual()
+            self.assert_virtual_leaves_equal(leave_type_day, 10, self.employee_emp)
+
+            # 10 days leave
+            self._take_leave(leave_type_day, '2022-01-03', '2022-01-14')
+            if add_future_leave:
+                # 10 days leaves that shouldn't be taken into account in this test
+                self._take_leave(leave_type_day, '2025-10-06', '2025-10-17')
+
+        with freeze_time('2023-01-01'):
+            allocation._update_accrual()
+            self.assert_virtual_leaves_equal(leave_type_day, 10, self.employee_emp)
+            # 10 days leave
+            self._take_leave(leave_type_day, '2023-01-02', '2023-01-13')
+
+        with freeze_time('2023-02-01'):
+            allocation._update_accrual()
+            # 10 days - 10 days (leave) + 2 days (1 month accrual)
+            self.assert_virtual_leaves_equal(leave_type_day, 2, self.employee_emp)
+
+    def test_get_allocation_actual_future_leaves1(self):
+        self._test_get_allocation_actual_future_leaves(add_future_leave=False)
+
+    def test_get_allocation_actual_future_leaves2(self):
+        self._test_get_allocation_actual_future_leaves(add_future_leave=True)
+
+    def _test_get_allocation_future_leaves(self, add_future_leave):
+        """
+        Assert the virtual remaining leaves of the employee allocation are not frozen while taking multiple leaves
+        and using `get_allocation_data` with the `target_date` parameter set in the future.
+        :param add_future_leave: adds another leave in the future (which shouldn't be taken into account) or not
+        """
+        with freeze_time('2022-01-01'):
+            accrual_plan = self._get_accrual_plan_sample0(2, 'end', 10)
+            leave_type_day = self._get_leave_type_day_sample0()
+            allocation = self._form_get_allocation_sample(leave_type_day, accrual_plan, '2019-01-01')
+
+            allocation._update_accrual()
+            self.assert_virtual_leaves_equal(leave_type_day, 10, self.employee_emp)
+            self.assert_virtual_leaves_equal(leave_type_day, 10, self.employee_emp, date='2022-02-01')
+
+            # 10 days leave
+            self._take_leave(leave_type_day, '2022-01-03', '2022-01-14')
+            # 10 days leave
+            self._take_leave(leave_type_day, '2023-01-02', '2023-01-13')
+            if add_future_leave:
+                # 10 days leaves that shouldn't be taken into account in this test
+                self._take_leave(leave_type_day, '2025-10-06', '2025-10-17')
+
+            # Right after spending all the 10 leaves ('2023-01-02' -> '2023-01-13')
+            # 10 days - 10 days (leave) + 2 days (1 month accrual)
+            self.assert_virtual_leaves_equal(leave_type_day, 2, self.employee_emp, date='2023-02-01')
+
+    def test_get_allocation_future_leaves1(self):
+        self._test_get_allocation_future_leaves(add_future_leave=False)
+
+    def test_get_allocation_future_leaves2(self):
+        self._test_get_allocation_future_leaves(add_future_leave=True)
+
+    def _test_get_allocation_future_leaves_multi_allocations(self, add_future_leave):
+        """
+        Assert the virtual remaining leaves of the employee allocation are not frozen while taking multiple leaves
+        and using `get_allocation_data` with the `target_date` parameter set in the future.
+        :param add_future_leave: adds another leave in the future (which shouldn't be taken into account) or not
+        """
+        def log(name):
+            _logger.info(f"{name} ------------------------------------")
+            _logger.info(f"Consumed -> {call_number_inc.x - log.call_number_inc}")
+            _logger.info(f"Get alloc data -> {call_get_alloc_data_number_inc.x - log.call_get_alloc_data_number_inc}")
+            _logger.info(f"Process Accruals -> {call_process_accrual_number_inc.x - log.call_process_accrual_number_inc}")
+            log.call_number_inc = call_number_inc.x
+            log.call_get_alloc_data_number_inc = call_get_alloc_data_number_inc.x
+            log.call_process_accrual_number_inc = call_process_accrual_number_inc.x
+        log.call_number_inc = 0
+        log.call_get_alloc_data_number_inc = 0
+        log.call_process_accrual_number_inc = 0
+
+        with freeze_time('2022-01-01'):
+            leave_type_day = self._get_leave_type_day_sample0()
+            log("Get leaves types")
+            accrual_plan1 = self._get_accrual_plan_sample0(1, 'end', 5)
+            log("_get_accrual_plan_sample0")
+            self._form_get_allocation_sample(leave_type_day, accrual_plan1, '2019-01-01')
+            log("_form_get_allocation_sample")
+            accrual_plan2 = self._get_accrual_plan_sample0(1, 'end', 5)
+            log("_get_accrual_plan_sample0")
+            self._form_get_allocation_sample(leave_type_day, accrual_plan2, '2019-01-01')
+            log("_form_get_allocation_sample")
+
+            self.env['hr.leave.allocation']._update_accrual()
+            log("_update_accrual")
+            self.assert_virtual_leaves_equal(leave_type_day, 10, self.employee_emp)
+            log("assert_virtual_leaves_equal 1")
+            self.assert_virtual_leaves_equal(leave_type_day, 10, self.employee_emp, date='2022-02-01')
+            log("assert_virtual_leaves_equal 2")
+
+            # 10 days leave
+            self._take_leave(leave_type_day, '2022-01-03', '2022-01-14')
+            log("_take_leave 1")
+            # 10 days leave
+            self._take_leave(leave_type_day, '2023-01-02', '2023-01-13')
+            log("_take_leave 2")
+            if add_future_leave:
+                # 10 days leaves that shouldn't be taken into account in this test
+                self._take_leave(leave_type_day, '2025-10-06', '2025-10-17')
+                log("_take_leave 3")
+
+            # Right after spending all the 10 leaves ('2023-01-02' -> '2023-01-13')
+            # 10 days - 10 days (leave) + 2 days (1 month accrual)
+            self.assert_virtual_leaves_equal(leave_type_day, 2, self.employee_emp, date='2023-02-01')
+            log("assert_virtual_leaves_equal 3")
+
+    def test_get_allocation_future_leaves_multi_alloc1(self):
+        self._test_get_allocation_future_leaves_multi_allocations(add_future_leave=False)
+
+    def test_get_allocation_future_leaves_multi_alloc2(self):
+        self._test_get_allocation_future_leaves_multi_allocations(add_future_leave=True)

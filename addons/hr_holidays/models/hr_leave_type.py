@@ -17,6 +17,11 @@ from odoo.tools.float_utils import float_round
 
 _logger = logging.getLogger(__name__)
 
+def call_get_alloc_data_number_inc():
+    call_get_alloc_data_number_inc.x += 1
+
+call_get_alloc_data_number_inc.x = 0
+
 
 class HolidaysType(models.Model):
     _name = "hr.leave.type"
@@ -459,6 +464,7 @@ class HolidaysType(models.Model):
         return []
 
     def get_allocation_data(self, employees, target_date=None):
+        call_get_alloc_data_number_inc()
         allocation_data = defaultdict(list)
         if target_date and isinstance(target_date, str):
             target_date = datetime.fromisoformat(target_date).date()

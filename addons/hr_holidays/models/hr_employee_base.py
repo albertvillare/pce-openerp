@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from datetime import datetime, date, time, timezone, timedelta
+
 from dateutil.relativedelta import relativedelta
 import pytz
 
@@ -10,6 +11,11 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.tools.float_utils import float_round
 
 from odoo.addons.resource.models.utils import HOURS_PER_DAY
+
+def call_number_inc():
+    call_number_inc.x += 1
+
+call_number_inc.x = 0
 
 
 class HrEmployeeBase(models.AbstractModel):
@@ -87,6 +93,12 @@ class HrEmployeeBase(models.AbstractModel):
         return self.env.user.employee_id
 
     def _get_consumed_leaves(self, leave_types, target_date=False, ignore_future=False):
+        """
+        :context no_future_leaves: when setting this entry to True in the context, this method won't look at the
+        value the `number_of_days` of the accrual plan allocations of the employees will have on `target_date`
+        but will instead consider the current value of the property.
+        """
+        call_number_inc()
         employees = self or self._get_contextual_employee()
         leaves_domain = [
             ('holiday_status_id', 'in', leave_types.ids),
@@ -162,10 +174,16 @@ class HrEmployeeBase(models.AbstractModel):
                 'to_recheck_leaves': self.env['hr.leave']
             })
         )
+        precomputed_allocations = self.env.context.get('precomputed_allocations')
         for allocation in allocations:
             allocation_data = allocations_leaves_consumed[allocation.employee_id][allocation.holiday_status_id][allocation]
+            precomputed = False
+            if precomputed_allocations:
+                if allocation.id in precomputed_allocations.ids:
+                    allocation = precomputed_allocations.filtered(lambda alloc: alloc._origin.id == allocation.id)[0]
+                    precomputed = True
             future_leaves = 0
-            if allocation.allocation_type == 'accrual':
+            if allocation.allocation_type == 'accrual' and not precomputed:  # and not self.env.context.get('no_future_leaves'):
                 future_leaves = allocation._get_future_leaves_on(target_date)
             max_leaves = allocation.number_of_hours_display\
                 if allocation.holiday_status_id.request_unit in ['hour']\
