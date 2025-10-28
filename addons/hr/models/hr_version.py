@@ -351,6 +351,7 @@ class HrVersion(models.Model):
         """
         if not self.contract_date_start:
             return False
+        assert date_from and date_to
         return self.date_start <= date_to and (not self.date_end or self.date_end >= date_from)
 
     def _is_fully_flexible(self):
