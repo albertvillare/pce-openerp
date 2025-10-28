@@ -38,6 +38,9 @@
                                     </span>
                                     <a t-attf-class="#{'' if can_create_link_tracker_code else 'd-none'} o_website_links_edit_code o_translate_inline" aria-label="Edit code" title="Edit code"><span class="fa fa-pencil gray"></span></a>
                                     <a class="copy-to-clipboard btn btn-sm btn-primary o_translate_inline" t-att-data-clipboard-text="short_url"><i class="fa fa-copy me-2"/>Copy</a>
+                                    <a class="download-qr-code btn btn-sm btn-primary o_translate_inline" t-attf-href="/web/content/link.tracker/#{id}/qrcode?download=true" download="">
+                                        Download QR Code
+                                    </a>
                                 </p>
                                 <p class='o_website_links_code_error' style='color:red;font-weight:bold'></p>
                             </div>
@@ -84,7 +87,7 @@
                             </div>
                             <div class="col-md-10">
                                 <p t-out="label"/>
-                            </div>
+                            </div>               
                         </div>
 
                         <h1 class="o_page_header">Statistics
