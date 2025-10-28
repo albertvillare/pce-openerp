@@ -218,6 +218,15 @@ class ResPartner(models.Model):
             partner.peppol_endpoint = partner.peppol_endpoint
             country_code = partner._deduce_country_code()
             if country_code in EAS_MAPPING:
+                if country_code == 'BE' and partner.vat:
+                    # Virtually fill the company_registry with the vat (without the BE prefix) and try if that works
+                    vat = partner.vat
+                    if partner.vat.isalnum():
+                        vat = vat.removeprefix(country_code)
+                    if not partner._build_error_peppol_endpoint(partner.peppol_eas, vat):
+                        partner.peppol_endpoint = vat
+                        continue
+
                 field = EAS_MAPPING[country_code].get(partner.peppol_eas)
                 if field \
                         and field in partner._fields \
@@ -237,9 +246,19 @@ class ResPartner(models.Model):
             if country_code in EAS_MAPPING:
                 eas_to_field = EAS_MAPPING[country_code]
                 if partner.peppol_eas not in eas_to_field.keys():
+                    if country_code == 'BE' and partner.vat:
+                        # Virtually fill the company_registry with the vat (without the BE prefix) and try if that works
+                        vat = partner.vat
+                        if partner.vat.isalnum():
+                            vat = vat.removeprefix(country_code)
+
                     new_eas = next(iter(EAS_MAPPING[country_code].keys()))
                     # Iterate on the possible EAS until a valid one is found
                     for eas, field in eas_to_field.items():
+                        if country_code == 'BE' and partner.vat and field == 'company_registry':
+                            if not partner._build_error_peppol_endpoint(eas, vat):
+                                new_eas = eas
+                                break
                         if field and field in partner._fields and partner[field]:
                             if not partner._build_error_peppol_endpoint(eas, partner[field]):
                                 new_eas = eas
