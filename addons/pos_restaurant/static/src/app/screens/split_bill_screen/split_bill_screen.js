@@ -106,7 +106,9 @@ export class SplitBillScreen extends Component {
         }
         this.pos.startTransferOrder();
     }
-
+    async handleSpecialLines(originalOrder, newOrder) {
+        //To be overridden
+    }
     async createSplittedOrder() {
         const curOrderUuid = this.currentOrder.uuid;
         const originalOrder = this.pos.models["pos.order"].find((o) => o.uuid === curOrderUuid);
@@ -187,6 +189,7 @@ export class SplitBillScreen extends Component {
         for (const line of lineToDel) {
             line.delete();
         }
+        await this.handleSpecialLines(originalOrder, newOrder);
 
         await this.pos.syncAllOrders({ orders: [originalOrder, newOrder] });
         originalOrder.customer_count -= 1;
