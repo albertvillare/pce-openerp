@@ -51,6 +51,16 @@ export class BuilderOptionsPlugin extends Plugin {
                 this.updateContainers(el);
             }
         },
+        reveal_target_handlers: (targetEl) => {
+            this.updateContainers(targetEl, { forceUpdate: true });
+            let scrollDestination = targetEl;
+            for (const p of this.getResource("reveal_target_destination_processors")) {
+                scrollDestination = p(scrollDestination);
+            }
+            if (!isElementInViewport(scrollDestination)) {
+                scrollDestination.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+        },
     };
 
     setup() {
@@ -358,12 +368,7 @@ export class BuilderOptionsPlugin extends Plugin {
                 targetEl = nextTarget;
             }
             if (targetEl) {
-                this.dispatchTo("on_restore_containers_handlers", targetEl);
-                this.updateContainers(targetEl, { forceUpdate: true });
-                // Scroll to the target if not visible.
-                if (!isElementInViewport(targetEl)) {
-                    targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
-                }
+                this.dispatchTo("reveal_target_handlers", targetEl);
             } else {
                 this.deactivateContainers();
             }

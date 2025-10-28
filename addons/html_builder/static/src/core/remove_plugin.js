@@ -27,7 +27,7 @@ const layoutElementsSelector = [
 
 export class RemovePlugin extends Plugin {
     static id = "remove";
-    static dependencies = ["builderOptions", "visibility"];
+    static dependencies = ["builderOptions", "move"];
     resources = {
         get_overlay_buttons: withSequence(3, {
             getButtons: this.getActiveOverlayButtons.bind(this),
@@ -129,11 +129,8 @@ export class RemovePlugin extends Plugin {
 
         // Get the parent and the previous and next visible siblings.
         let parentEl = toRemoveEl.parentElement;
-        const previousSiblingEl = this.dependencies.visibility.getVisibleSibling(
-            toRemoveEl,
-            "prev"
-        );
-        const nextSiblingEl = this.dependencies.visibility.getVisibleSibling(toRemoveEl, "next");
+        const previousSiblingEl = this.dependencies.move.getNearestSibling(toRemoveEl, "prev");
+        const nextSiblingEl = this.dependencies.move.getNearestSibling(toRemoveEl, "next");
         if (parentEl.matches(".o_editable:not(body)")) {
             // If we target the editable, we want to reset the selection to the
             // body. If the editable has options, we do not want to show them.
