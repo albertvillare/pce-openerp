@@ -143,21 +143,18 @@ class PaymentTransaction(models.Model):
         country_code = self.partner_country_id and self.partner_country_id.code
         currency_name = self.currency_id and self.currency_id.name
 
-        # Filter payment methods based on country and currency
-        available_payment_methods = [
-            pmt for pmt in const.PAYMENT_METHOD_TYPES
+        # Filter payment method codes based on country and currency
+        available_product_codes = [
+            pmt.code for pmt in const.PAYMENT_METHOD_TYPES
             if (not pmt.countries or country_code in pmt.countries)
             and (not pmt.currencies or currency_name in pmt.currencies)
         ]
-
-        # Extract product codes
-        allowed_product_codes = [pmt.code for pmt in available_payment_methods]
 
         # Construct the payload dynamically
         payload['hostedCheckoutSpecificInput']['paymentProductFilters'] = {
             'restrictTo': {
                 'groups': ['cards'],
-                'products': allowed_product_codes if allowed_product_codes else [],
+                'products': available_product_codes,
             },
         }
 
