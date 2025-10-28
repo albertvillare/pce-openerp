@@ -37,6 +37,8 @@ class TestHrHolidaysCommon(common.TransactionCase):
             'company_id': cls.company.id,
         })
 
+        cls.admin_employee = cls.env['hr.employee']._get_admin_employee()
+
         # Test users to use through the various tests
         cls.user_hruser = mail_new_test_user(cls.env, login='armande', groups='base.group_user,hr_holidays.group_hr_holidays_user')
         cls.user_hruser_id = cls.user_hruser.id

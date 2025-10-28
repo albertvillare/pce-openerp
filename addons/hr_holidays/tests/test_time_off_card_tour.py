@@ -11,8 +11,9 @@ class TestTimeOffCardTour(HttpCase):
             'requires_allocation': True,
             'allocation_validation_type': 'no_validation',
         })
+        admin_employee = self.env['hr.employee']._get_admin_employee()
         self.env['hr.leave.allocation'].create({
-            'employee_id': self.env.user.employee_id.id,
+            'employee_id': admin_employee.id,
             'holiday_status_id': leave_type.id,
             'allocation_type': 'regular',
             'type_request_unit': 'half_day',
