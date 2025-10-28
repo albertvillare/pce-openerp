@@ -834,7 +834,8 @@ class MailThread(models.AbstractModel):
                     'mail_message_id', '=', bounced_message.id
                 ) & Domain.OR([
                     Domain('res_partner_id', 'in', bounced_partner.ids) if bounced_partner else [],
-                    Domain('mail_email_address', '=', bounced_email) if bounced_email else [],
+                    # TODO: test weird case where the email is duplicated
+                    (Domain('res_partner_id', '=', False) & Domain('mail_email_address', '=', bounced_email)) if bounced_email else [],
                 ]),
                 ).write({
                     'failure_reason': html2plaintext(message_dict.get('body') or ''),
