@@ -74,6 +74,8 @@ class SmsTwilioAccountManage(models.TransientModel):
     def action_send_test(self):
         if not self.test_number:
             raise UserError(_("Please set the number to which you want to send a test SMS."))
+        company_sudo = (self.env.company).sudo()
+        company_sudo._assert_twilio_sid()
         composer = self.env['sms.composer'].create({
             'body': _("This is a test SMS from Odoo"),
             'composition_mode': 'numbers',
