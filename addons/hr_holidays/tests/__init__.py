@@ -34,3 +34,6 @@ from . import test_leave_type_data
 from . import test_multi_contract
 from . import test_flexible_resource_calendar
 from . import test_calendar_leaves_count
+from . import test_hr_leave_cash_out_actions
+from . import test_hr_leave_cash_out_access_rights
+from . import test_hr_leave_cash_out_constraints
