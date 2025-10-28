@@ -1466,7 +1466,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             'printer_ids': [Command.set(self.printer.ids)],
         })
         self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_pos_tour('test_printer_not_linked_to_any_combo_category', login="pos_user")
+        self.start_pos_tour('test_printer_not_linked_to_any_combo_category', login="pos_user", debug=True)
 
     def test_multi_product_options(self):
         self.pos_user.write({
