@@ -1,5 +1,5 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-from odoo import models
+from odoo import _, models
 from odoo.addons.account.models.chart_template import template
 
 
@@ -9,9 +9,11 @@ class AccountChartTemplate(models.AbstractModel):
     @template('fr')
     def _get_fr_template_data(self):
         return {
+            'name': _('General accounting plan'),
+            'visible': False,
             'code_digits': 6,
-            'property_account_receivable_id': 'fr_pcg_recv',
-            'property_account_payable_id': 'fr_pcg_pay',
+            'property_account_receivable_id': 'pcg_411',
+            'property_account_payable_id': 'pcg_401',
             'downpayment_account_id': 'pcg_4191',
         }
 
@@ -23,7 +25,6 @@ class AccountChartTemplate(models.AbstractModel):
                 'bank_account_code_prefix': '512',
                 'cash_account_code_prefix': '53',
                 'transfer_account_code_prefix': '58',
-                'account_default_pos_receivable_account_id': 'fr_pcg_recv_pos',
                 'income_currency_exchange_account_id': 'pcg_766',
                 'expense_currency_exchange_account_id': 'pcg_666',
                 'account_journal_suspense_account_id': 'pcg_471',
@@ -31,12 +32,8 @@ class AccountChartTemplate(models.AbstractModel):
                 'account_journal_early_pay_discount_gain_account_id': 'pcg_765',
                 'deferred_expense_account_id': 'pcg_486',
                 'deferred_revenue_account_id': 'pcg_487',
-                'l10n_fr_rounding_difference_loss_account_id': 'pcg_4768',
-                'l10n_fr_rounding_difference_profit_account_id': 'pcg_4778',
                 'account_sale_tax_id': 'tva_normale',
                 'account_purchase_tax_id': 'tva_acq_normale',
-                'expense_account_id': 'pcg_607_account',
-                'income_account_id': 'pcg_707_account',
             },
         }
 
