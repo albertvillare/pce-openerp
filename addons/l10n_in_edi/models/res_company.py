@@ -58,6 +58,15 @@ class ResCompany(models.Model):
                 "/iap/l10n_in_edi/1/authenticate",
                 "l10n_in_edi.endpoint"
             )
+            log_message = response
+            if response.get('status_cd') != 'Sucess':
+                log_message = f"Request:\n{params}\n\nResponse:\n{response}"
+            self.env['ir.logging']._l10n_in_log_message(
+                name=f'{self._name}({self.id})',
+                path='/l10n_in_edi/1/authenticate',
+                message=log_message,
+                func='_l10n_in_edi_authenticate',
+            )
         except AccessError as e:
             return {
                 "error": [{

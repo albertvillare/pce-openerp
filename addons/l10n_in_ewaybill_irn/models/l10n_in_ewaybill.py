@@ -132,7 +132,9 @@ class L10nInEwaybill(models.Model):
             url_end_point='generate_ewaybill_by_irn',
             json_payload=json_payload
         )
+        log_message = response
         if response.get('error'):
+            log_message = f"Request:\n{json_payload}\n\nResponse:\n{response}"
             error_codes = [error.get('code') for error in response.get('error')]
             if 'no-credit' in error_codes:
                 response['odoo_warning'].append({
@@ -153,4 +155,10 @@ class L10nInEwaybill(models.Model):
                 })
             if response.get('error'):
                 raise EWayBillError(response)
+        self.env['ir.logging']._l10n_in_log_message(
+            name=f'{self._name}({self.id})',
+            path='/l10n_in_edi/1/get_ewaybill_by_irn',
+            message=log_message,
+            func='_ewaybill_generate_by_irn',
+        )
         return response

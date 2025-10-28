@@ -98,11 +98,19 @@ class EWayBillApi:
             url_path="/iap/l10n_in_edi_ewaybill/1/authenticate",
             params=params
         )
+        log_message = f"Request:\n{params}\n\nResponse:\n{response}"
         if response and response.get("status_cd") == "1":
+            log_message = response
             self.company.sudo().l10n_in_ewaybill_auth_validity = (
                 fields.Datetime.now()
                 + timedelta(hours=6, minutes=00, seconds=00)
             )
+        self.env['ir.logging']._l10n_in_log_message(
+            name=f'{self.company}({self.id})',
+            path='/l10n_in_edi_ewaybill/1/authenticate',
+            func='_ewaybill_authenticate',
+            message=log_message,
+        )
 
     def _ewaybill_make_transaction(self, operation_type, json_payload):
         """
