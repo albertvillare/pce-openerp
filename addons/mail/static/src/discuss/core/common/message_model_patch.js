@@ -12,6 +12,8 @@ const messagePatch = {
                 return this.thread?.channel;
             },
         });
+        this.child_ids = fields.Many("mail.message");
+        this.descendants = fields.Many("mail.message");
         this.hasEveryoneSeen = fields.Attr(false, {
             /** @this {import("models").Message} */
             compute() {
