@@ -1,5 +1,6 @@
 import { expect, test } from "@odoo/hoot";
-import { Deferred, microTick } from "@odoo/hoot-mock";
+import { tick } from "@odoo/hoot-dom";
+import { Deferred, microTick, advanceTime, freezeTime } from "@odoo/hoot-mock";
 import { RPCCache } from "@web/core/network/rpc_cache";
 
 const symbol = Symbol("Promise");
@@ -11,7 +12,7 @@ function promiseState(promise) {
     );
 }
 test("RamCache: can cache a simple call", async () => {
-    // The fist call to rpcCache.read will save the result on the RamCache.
+    // The fist call to rpcCache.read saves the result on the RamCache.
     // Each next call will retrive the ram cache independently, without executing the fallback
     const rpcCache = new RPCCache(
         "mockRpc",
@@ -37,6 +38,8 @@ test("RamCache: ram is set with promises", async () => {
         "85472d41873cdb504b7c7dfecdb8993d90db142c4c03e6d94c4ae37a7771dc5b"
     );
 
+    freezeTime();
+    const timestamp = Date.now();
     // If two identical calls are made in succession, only one fallback will be made.
     // The second call will get the result of the first call (or a promise if the first call is not yet finish).
     const promFirst = rpcCache.read("table", "key", () => def);
@@ -44,7 +47,9 @@ test("RamCache: ram is set with promises", async () => {
 
     // Only one record in cache
     expect(Object.keys(rpcCache.ramCache.ram.table).length).toBe(1);
-    let promInRamCache = rpcCache.ramCache.ram.table.key;
+    // Timestamp is set in cache entry
+    expect(rpcCache.ramCache.ram.table.key.timestamp).toBe(timestamp);
+    let promInRamCache = rpcCache.ramCache.ram.table.key.data;
 
     // Note that proms, promisea and promiseb are the same promise.
     expect(await promiseState(promInRamCache)).toEqual({ status: "pending" });
@@ -54,8 +59,9 @@ test("RamCache: ram is set with promises", async () => {
     def.resolve({ test: 123 });
     await microTick();
 
-    // The cache is updated when the fetch is back
-    promInRamCache = rpcCache.ramCache.ram.table.key;
+    // The cache is updated when the fetch is back with same timestamp
+    promInRamCache = rpcCache.ramCache.ram.table.key.data;
+    expect(rpcCache.ramCache.ram.table.key.timestamp).toBe(timestamp);
     expect(await promInRamCache).toEqual({ test: 123 });
     expect(await promFirst).toEqual({ test: 123 });
     expect(await promsSecond).toEqual({ test: 123 });
@@ -68,6 +74,8 @@ test("PersistentCache: can cache a simple call", async () => {
         "85472d41873cdb504b7c7dfecdb8993d90db142c4c03e6d94c4ae37a7771dc5b"
     );
 
+    freezeTime();
+    const timestamp = Date.now();
     expect(
         await rpcCache.read("table", "key", () => Promise.resolve({ test: 123 }), {
             type: "disk",
@@ -78,20 +86,26 @@ test("PersistentCache: can cache a simple call", async () => {
     // Both caches are correctly updated with the fetch values
     await microTick();
     await microTick();
-    expect(rpcCache.indexedDB.mockIndexedDB.table.key.ciphertext).toBe(
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.data.ciphertext).toBe(
         'encrypted data:{"test":123}'
     );
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    // timestamp is set in disk entry
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.timestamp).toBe(timestamp);
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 123 },
     });
+    // same timestamp is set in ram entry
+    expect(rpcCache.ramCache.ram.table.key.timestamp).toBe(timestamp);
 
-    // Simulate a reload (Clear the Ram Cache)
+    // simulate a reload (clear ramCache)
     rpcCache.ramCache.invalidate();
     expect(rpcCache.ramCache.ram).toEqual({});
     const def = new Deferred();
 
     // we return the disk cache value.
+    await advanceTime(500);
+    const new_timestamp = timestamp + 500;
     expect(
         await rpcCache.read(
             "table",
@@ -110,14 +124,16 @@ test("PersistentCache: can cache a simple call", async () => {
     await microTick();
     await microTick();
     await microTick();
-    // Both caches are updated with the last value
-    expect(rpcCache.indexedDB.mockIndexedDB.table.key.ciphertext).toBe(
+    // Both caches are updated with the last value and timestamps updated
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.data.ciphertext).toBe(
         'encrypted data:{"test":456}'
     );
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.timestamp).toBe(new_timestamp);
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 456 },
     });
+    expect(rpcCache.ramCache.ram.table.key.timestamp).toBe(new_timestamp);
 });
 
 test("invalidate table", async () => {
@@ -126,6 +142,8 @@ test("invalidate table", async () => {
         1,
         "85472d41873cdb504b7c7dfecdb8993d90db142c4c03e6d94c4ae37a7771dc5b"
     );
+    freezeTime();
+    const timestamp = Date.now();
 
     expect(
         await rpcCache.read("table", "key", () => Promise.resolve({ test: 123 }), {
@@ -135,16 +153,18 @@ test("invalidate table", async () => {
         test: 123,
     });
 
-    // Both caches are correctly updated with the fetch values
+    // Both caches are correctly updated with the fetch values and timestamp
     await microTick();
     await microTick();
-    expect(rpcCache.indexedDB.mockIndexedDB.table.key.ciphertext).toBe(
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.data.ciphertext).toBe(
         'encrypted data:{"test":123}'
     );
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.timestamp).toBe(timestamp);
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 123 },
     });
+    expect(rpcCache.ramCache.ram.table.key.timestamp).toBe(timestamp);
 
     //invalidate the table
     rpcCache.invalidate("table");
@@ -180,17 +200,17 @@ test("invalidate multiple tables", async () => {
     // Both caches are correctly updated with the fetch values
     await microTick();
     await microTick();
-    expect(rpcCache.indexedDB.mockIndexedDB.table.key.ciphertext).toBe(
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.data.ciphertext).toBe(
         'encrypted data:{"test":123}'
     );
-    expect(rpcCache.indexedDB.mockIndexedDB.table2.key.ciphertext).toBe(
+    expect(rpcCache.indexedDB.mockIndexedDB.table2.key.data.ciphertext).toBe(
         'encrypted data:{"test":456}'
     );
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 123 },
     });
-    expect(await promiseState(rpcCache.ramCache.ram.table2.key)).toEqual({
+    expect(await promiseState(rpcCache.ramCache.ram.table2.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 456 },
     });
@@ -223,15 +243,15 @@ test("IndexedDB Crypt: can cache a simple call", async () => {
     // Both caches are correctly updated with the fetch values
     await microTick();
     await microTick();
-    expect(rpcCache.indexedDB.mockIndexedDB.table.key.ciphertext).toBe(
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.data.ciphertext).toBe(
         'encrypted data:{"test":123}'
     );
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 123 },
     });
 
-    // Simulate a reload (Clear the Ram Cache)
+    // simulate a reload (clear ramCache)
     rpcCache.ramCache.invalidate();
     expect(rpcCache.ramCache.ram).toEqual({});
     const def = new Deferred();
@@ -264,7 +284,7 @@ test("update callback - Ram Value", async () => {
     expect(await rpcCache.read("table", "key", () => Promise.resolve({ test: 123 }))).toEqual({
         test: 123,
     });
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 123 },
     });
@@ -295,7 +315,7 @@ test("update callback - Ram Value", async () => {
     def.resolve({ test: 456 });
     await microTick();
     expect.verifySteps(["Callback"]);
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 456 },
     });
@@ -318,15 +338,15 @@ test("update callback - Disk Value", async () => {
     // Both caches are correctly updated with the fetch values
     await microTick();
     await microTick();
-    expect(rpcCache.indexedDB.mockIndexedDB.table.key.ciphertext).toBe(
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.data.ciphertext).toBe(
         `encrypted data:{"test":123}`
     );
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 123 },
     });
 
-    // Simulate a reload (Clear the Ram Cache)
+    // simulate a reload (clear ramCache)
     rpcCache.ramCache.invalidate();
     expect(rpcCache.ramCache.ram).toEqual({});
     const def = new Deferred();
@@ -358,10 +378,10 @@ test("update callback - Disk Value", async () => {
     await microTick();
     expect.verifySteps(["Callback"]);
     // Both caches are updated with the last value
-    expect(rpcCache.indexedDB.mockIndexedDB.table.key.ciphertext).toBe(
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.data.ciphertext).toBe(
         `encrypted data:{"test":456}`
     );
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 456 },
     });
@@ -379,7 +399,7 @@ test("Ram value shouldn't change (update the rpc response)", async () => {
     expect(res).toEqual({
         test: 123,
     });
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 123 },
     });
@@ -387,7 +407,7 @@ test("Ram value shouldn't change (update the rpc response)", async () => {
     expect(res).toEqual({ test: 123 });
     res.plop = true;
 
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 123 },
     });
@@ -405,7 +425,7 @@ test("Ram value shouldn't change (update the Ram response)", async () => {
     expect(res).toEqual({
         test: 123,
     });
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 123 },
     });
@@ -417,7 +437,7 @@ test("Ram value shouldn't change (update the Ram response)", async () => {
     expect(res).toEqual({ test: 123 });
     res.plop = true;
 
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 123 },
     });
@@ -440,15 +460,15 @@ test("Ram value shouldn't change (update the IndexedDB response)", async () => {
     // Both caches are correctly updated with the fetch values
     await microTick();
     await microTick();
-    expect(rpcCache.indexedDB.mockIndexedDB.table.key.ciphertext).toBe(
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.data.ciphertext).toBe(
         `encrypted data:{"test":123}`
     );
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 123 },
     });
 
-    // Simulate a reload (Clear the Ram Cache)
+    // simulate a reload (clear ramCache)
     rpcCache.ramCache.invalidate();
     expect(rpcCache.ramCache.ram).toEqual({});
 
@@ -459,7 +479,7 @@ test("Ram value shouldn't change (update the IndexedDB response)", async () => {
     expect(res).toEqual({ test: 123 });
     res.plop = true;
 
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 123 },
     });
@@ -478,7 +498,7 @@ test("Changing the result shouldn't force the call to callback with hasChanged (
     expect(res).toEqual({
         test: 123,
     });
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 123 },
     });
@@ -525,15 +545,15 @@ test("Changing the result shouldn't force the call to callback with hasChanged (
     // Both caches are correctly updated with the fetch values
     await microTick();
     await microTick();
-    expect(rpcCache.indexedDB.mockIndexedDB.table.key.ciphertext).toBe(
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.data.ciphertext).toBe(
         `encrypted data:{"test":123}`
     );
-    expect(await promiseState(rpcCache.ramCache.ram.table.key)).toEqual({
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
         status: "fulfilled",
         value: { test: 123 },
     });
 
-    // Simulate a reload (Clear the Ram Cache)
+    // simulate a reload (clear ramCache)
     rpcCache.ramCache.invalidate();
     expect(rpcCache.ramCache.ram).toEqual({});
 
@@ -563,11 +583,62 @@ test("Changing the result shouldn't force the call to callback with hasChanged (
     def.resolve({ test: 123 });
 });
 
-test("DiskCache: multiple consecutive calls, call once fallback", async () => {
-    // The fist call to rpcCache.read will save the promise to the Ram Cache.
-    // Each next call (before the end of the first call) will retrive the promise of the first call
-    // without executing the fallback
-    // the callback of each call is executed.
+test("RamCache (no update): consecutive calls (success)", async () => {
+    const rpcCache = new RPCCache(
+        "mockRpc",
+        1,
+        "85472d41873cdb504b7c7dfecdb8993d90db142c4c03e6d94c4ae37a7771dc5b"
+    );
+
+    const def = new Deferred();
+    rpcCache
+        .read("table", "key", () => def)
+        .then((r) => {
+            expect.step(`first prom resolved with ${r}`);
+        });
+    rpcCache
+        .read("table", "key", () => expect.step("should not be called"))
+        .then((r) => {
+            expect.step(`second prom resolved with ${r}`);
+        });
+
+    def.resolve("some value");
+    await tick();
+    expect.verifySteps([
+        "first prom resolved with some value",
+        "second prom resolved with some value",
+    ]);
+});
+
+test("RamCache (no update): consecutive calls and rejected promise", async () => {
+    const rpcCache = new RPCCache(
+        "mockRpc",
+        1,
+        "85472d41873cdb504b7c7dfecdb8993d90db142c4c03e6d94c4ae37a7771dc5b"
+    );
+
+    const def = new Deferred();
+    rpcCache
+        .read("table", "key", () => def)
+        .catch((e) => {
+            expect.step(`first prom rejected ${e.message}`);
+        });
+    rpcCache
+        .read("table", "key", () => expect.step("should not be called"))
+        .catch((e) => {
+            expect.step(`second prom rejected ${e.message}`);
+        });
+
+    def.reject(new Error("boom"));
+    await tick();
+    expect.verifySteps(["first prom rejected boom", "second prom rejected boom"]);
+});
+
+test("DiskCache: multiple consecutive calls, empty cache", async () => {
+    // The fist call to rpcCache.read saves the promise to the RAM cache.
+    // Each next call (before the end of the first call) retrieves the same result as the first call
+    // without executing the fallback.
+    // The callback of each call is executed.
 
     const rpcCache = new RPCCache(
         "mockRpc",
@@ -586,7 +657,7 @@ test("DiskCache: multiple consecutive calls, call once fallback", async () => {
             },
             {
                 callback: () => {
-                    expect.step("callback " + id++);
+                    expect.step(`callback ${++id}`);
                 },
             }
         );
@@ -595,10 +666,361 @@ test("DiskCache: multiple consecutive calls, call once fallback", async () => {
     rpcCacheRead();
     rpcCacheRead();
     rpcCacheRead();
-    rpcCacheRead();
 
+    expect.verifySteps(["fallback"]);
     def.resolve({ test: 123 });
+    await tick();
+
+    expect.verifySteps(["callback 1", "callback 2", "callback 3"]);
+});
+
+test("DiskCache: multiple consecutive calls, value already in disk cache", async () => {
+    // The first call to rpcCache.read saves the promise to the RAM cache.
+    // Each next call (before the end of the first call) retrieves the same result as the first call.
+    // Each call receives as value the disk value, then each callback is executed.
+    const rpcCache = new RPCCache(
+        "mockRpc",
+        1,
+        "85472d41873cdb504b7c7dfecdb8993d90db142c4c03e6d94c4ae37a7771dc5b"
+    );
+    const def = new Deferred();
+
+    // fill the cache
+    await rpcCache.read("table", "key", () => Promise.resolve({ test: 123 }), {
+        type: "disk",
+    });
+    await tick();
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.data.ciphertext).toBe(
+        `encrypted data:{"test":123}`
+    );
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
+        status: "fulfilled",
+        value: { test: 123 },
+    });
+
+    // simulate a reload (clear ramCache)
+    rpcCache.ramCache.invalidate();
+    expect(rpcCache.ramCache.ram).toEqual({});
+
+    const rpcCacheRead = (id) =>
+        rpcCache.read(
+            "table",
+            "key",
+            () => {
+                expect.step(`fallback ${id}`);
+                return def;
+            },
+            {
+                type: "disk",
+                callback: (result, hasChanged) => {
+                    expect.step(
+                        `callback ${id}: ${JSON.stringify(result)} ${hasChanged ? "(changed)" : ""}`
+                    );
+                },
+            }
+        );
+
+    rpcCacheRead(1).then((result) => expect.step("res call 1: " + JSON.stringify(result)));
+    await tick();
+    rpcCacheRead(2).then((result) => expect.step("res call 2: " + JSON.stringify(result)));
+    await tick();
+    rpcCacheRead(3).then((result) => expect.step("res call 3: " + JSON.stringify(result)));
+    await tick();
+
+    expect.verifySteps([
+        "fallback 1",
+        'res call 1: {"test":123}',
+        'res call 2: {"test":123}',
+        'res call 3: {"test":123}',
+    ]);
+
+    def.resolve({ test: 456 });
+    await tick();
+    expect.verifySteps([
+        'callback 1: {"test":456} (changed)',
+        'callback 2: {"test":456} (changed)',
+        'callback 3: {"test":456} (changed)',
+    ]);
+});
+
+test("DiskCache: multiple consecutive calls, fallback fails", async () => {
+    // The first call to rpcCache.read saves the promise to the RAM cache.
+    // Each next call (before the end of the first call) retrieves the same result as the first call.
+    // The fallback fails.
+    // Each call receives as value the disk value, callbacks aren't executed.
+    expect.errors(1);
+    const rpcCache = new RPCCache(
+        "mockRpc",
+        1,
+        "85472d41873cdb504b7c7dfecdb8993d90db142c4c03e6d94c4ae37a7771dc5b"
+    );
+    const def = new Deferred();
+
+    // fill the cache
+    await rpcCache.read("table", "key", () => Promise.resolve({ test: 123 }), {
+        type: "disk",
+    });
+    await tick();
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.data.ciphertext).toBe(
+        `encrypted data:{"test":123}`
+    );
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
+        status: "fulfilled",
+        value: { test: 123 },
+    });
+
+    // simulate a reload (clear ramCache)
+    rpcCache.ramCache.invalidate();
+    expect(rpcCache.ramCache.ram).toEqual({});
+
+    const rpcCacheRead = (id) =>
+        rpcCache.read(
+            "table",
+            "key",
+            () => {
+                expect.step(`fallback ${id}`);
+                return def;
+            },
+            {
+                type: "disk",
+                callback: () => {
+                    expect.step("callback (should not be executed)");
+                },
+            }
+        );
+
+    rpcCacheRead(1).then((result) => expect.step("res call 1: " + JSON.stringify(result)));
+    await tick();
+    rpcCacheRead(2).then((result) => expect.step("res call 2: " + JSON.stringify(result)));
+    await tick();
+    rpcCacheRead(3).then((result) => expect.step("res call 3: " + JSON.stringify(result)));
+    await tick();
+
+    expect.verifySteps([
+        "fallback 1",
+        'res call 1: {"test":123}',
+        'res call 2: {"test":123}',
+        'res call 3: {"test":123}',
+    ]);
+
+    def.reject(new Error("my RPCError"));
+    await tick();
+    await tick();
+
+    expect.verifySteps([]);
+    expect.verifyErrors(["my RPCError"]);
+});
+
+test("DiskCache: multiple consecutive calls, empty cache, fallback fails", async () => {
+    // The first call to rpcCache.read saves the promise to the RAM cache. That promise will be
+    // rejected.
+    // Each next call (before the end of the first call) retrieves the same result as the first call.
+    // The fallback fails.
+    // Each call receives the error.
+    const rpcCache = new RPCCache(
+        "mockRpc",
+        1,
+        "85472d41873cdb504b7c7dfecdb8993d90db142c4c03e6d94c4ae37a7771dc5b"
+    );
+    const def = new Deferred();
+
+    const rpcCacheRead = (id) =>
+        rpcCache.read(
+            "table",
+            "key",
+            () => {
+                expect.step(`fallback ${id}`);
+                return def;
+            },
+            {
+                type: "disk",
+                callback: () => {
+                    expect.step("callback (should not be executed)");
+                },
+            }
+        );
+
+    rpcCacheRead(1).catch((error) => expect.step(`error call 1: ${error.message}`));
+    await tick();
+    rpcCacheRead(2).catch((error) => expect.step(`error call 2: ${error.message}`));
+    await tick();
+    rpcCacheRead(3).catch((error) => expect.step(`error call 3: ${error.message}`));
+    await tick();
+
+    expect.verifySteps(["fallback 1"]);
+
+    def.reject(new Error("my RPCError"));
+    await tick();
+
+    expect.verifySteps([
+        "error call 1: my RPCError",
+        "error call 2: my RPCError",
+        "error call 3: my RPCError",
+    ]);
+});
+
+test("RamCache: entry not expired, fallback not executed, data returned", async () => {
+    const rpcCache = new RPCCache(
+        "mockRpc",
+        1,
+        "85472d41873cdb504b7c7dfecdb8993d90db142c4c03e6d94c4ae37a7771dc5b"
+    );
+
+    freezeTime();
+    const maxAge = 60 * 60 * 1000; // 60 minutes
+    const timestamp = Date.now();
+
+    // fill the ramcache
+    expect(
+        await rpcCache.read("table", "key", () => Promise.resolve({ test: 123 }), {
+            maxAge,
+        })
+    ).toEqual({
+        test: 123,
+    });
+    expect(rpcCache.ramCache.ram.table.key.timestamp).toBe(timestamp);
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
+        status: "fulfilled",
+        value: { test: 123 },
+    });
+
+    await advanceTime(30 * 60 * 1000); // 30 minutes
+
+    expect(
+        await rpcCache.read("table", "key",
+            () => {
+                expect.step("Fallback Shouldn't be called");
+                Promise.resolve();
+            },
+            {
+                maxAge,
+            }
+        )
+    ).toEqual({ test: 123 });
+    expect.verifySteps([]);
+    // timestamp doesn't change
+    expect(rpcCache.ramCache.ram.table.key.timestamp).toBe(timestamp);
+
+});
+
+test("RamCache: entry expired, fallback executed, cache refilled with new timestamp", async () => {
+    const rpcCache = new RPCCache(
+            "mockRpc",
+            1,
+            "85472d41873cdb504b7c7dfecdb8993d90db142c4c03e6d94c4ae37a7771dc5b"
+        );
+
+    freezeTime();
+    const maxAge = 60 * 60 * 1000; // 60 minutes
+    const timestamp = Date.now();
+    // fill the ramcache
+    expect(
+        await rpcCache.read("table", "key", () => Promise.resolve({ test: 123 }), {
+            maxAge,
+        })
+    ).toEqual({
+        test: 123,
+    });
     await microTick();
 
-    expect.verifySteps(["fallback", "callback 0", "callback 1", "callback 2", "callback 3"]);
+    expect(rpcCache.ramCache.ram.table.key.timestamp).toBe(timestamp);
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
+        status: "fulfilled",
+        value: { test: 123 },
+    });
+
+    await advanceTime(maxAge + 10);
+
+    const new_timestamp = Date.now();
+    const def = new Deferred();
+    const res = rpcCache.read("table", "key",
+        () => {
+            expect.step("Fallback");
+            return def;
+        },
+        { maxAge }
+    );
+    await microTick();
+
+    expect(await promiseState(res)).toEqual({ status: "pending" });
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({ status: "pending" });
+    expect.verifySteps(["Fallback"]);
+
+    def.resolve({ test: 456 });
+    await microTick();
+
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
+        status: "fulfilled",
+        value: { test: 456 },
+    });
+    expect(rpcCache.ramCache.ram.table.key.timestamp).toBe(new_timestamp);
+});
+
+test("PersistanceCache: entry expired, fallback executed, cache refilled with new timestamps", async () => {
+    const rpcCache = new RPCCache(
+            "mockRpc",
+            1,
+            "85472d41873cdb504b7c7dfecdb8993d90db142c4c03e6d94c4ae37a7771dc5b"
+        );
+
+    freezeTime();
+    const maxAge = 60 * 60 * 1000; // 60 minutes
+    const timestamp = Date.now();
+
+    // fill the cache
+    expect(
+        await rpcCache.read("table", "key", () => Promise.resolve({ test: 123 }), {
+            maxAge,
+            type: 'disk',
+        })
+    ).toEqual({
+        test: 123,
+    });
+    await microTick();
+    await microTick();
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.data.ciphertext).toBe(
+        'encrypted data:{"test":123}'
+    );
+    // timestamp is set in disk entry and ram entry
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.timestamp).toBe(timestamp);
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
+        status: "fulfilled",
+        value: { test: 123 },
+    });
+    expect(rpcCache.ramCache.ram.table.key.timestamp).toBe(timestamp);
+
+    await advanceTime(maxAge + 10);
+    const new_timestamp = Date.now();
+    const def = new Deferred();
+    const res = rpcCache.read("table", "key",
+        () => {
+            expect.step("Fallback");
+            return def;
+        },
+        { 
+            maxAge,
+            type: "disk",
+        }
+    );
+    await microTick();
+    // Old entry still in Disk but not returned
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.timestamp).toBe(timestamp);
+    expect(await promiseState(res)).toEqual({ status: "pending" });
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({ status: "pending" });
+    expect.verifySteps(["Fallback"]);
+
+    def.resolve({ test: 456 });
+    await microTick();
+    await microTick();
+    // Disk and Ram entries updated with new value and new timestamp
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.data.ciphertext).toBe(
+        'encrypted data:{"test":456}'
+    );
+    // timestamp is set in disk entry and ram entry
+    expect(rpcCache.indexedDB.mockIndexedDB.table.key.timestamp).toBe(new_timestamp);
+    expect(await promiseState(rpcCache.ramCache.ram.table.key.data)).toEqual({
+        status: "fulfilled",
+        value: { test: 456 },
+    });
+    expect(rpcCache.ramCache.ram.table.key.timestamp).toBe(new_timestamp);
 });
