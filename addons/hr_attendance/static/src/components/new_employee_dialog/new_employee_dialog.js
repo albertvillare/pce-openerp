@@ -20,11 +20,13 @@ export class NewEmployeeDialog extends Component {
     setup() {
         this.dialogService = useService("dialog");
         this.notification = useService("notification");
+        this.csrfToken = odoo.csrf_token;
         this.state = useState({
             employeeName: "",
             badgeId: "",
             value: null,
             searchName: "",
+            employeeHasBadge: false,
         });
     }
 
@@ -35,6 +37,7 @@ export class NewEmployeeDialog extends Component {
         }
         else{
             this.state.value = emp;
+            this.state.employeeHasBadge = false;
         }
     }
 
@@ -85,7 +88,7 @@ export class NewEmployeeDialog extends Component {
             this.notification.add(_t("Badge assigned successfully!"), {
                 type: "success",
             });
-            this.props.close();
+            this.state.employeeHasBadge = true;
         } else {
             this.notification.add( _t("Error: ") + _t(data?.message),{
                 type: "danger",
