@@ -26,4 +26,4 @@ class TestGenericLocalization(TestPointOfSaleHttpCommon):
         self.main_pos_config.open_ui()
         url = "/pos/ui?config_id=%d" % self.main_pos_config.id
         url += "&company_name=%s" % self.main_pos_config.company_id.name
-        self.start_tour(url, "generic_localization_tour", login="accountman")
+        self.start_tour(url, "generic_localization_tour", login="accountman", debug=True, step_delay=300)
