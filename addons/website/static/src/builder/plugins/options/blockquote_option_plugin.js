@@ -1,12 +1,15 @@
 import { Plugin } from "@html_editor/plugin";
 import { registry } from "@web/core/registry";
-import { BLOCKQUOTE_PARENT_HANDLERS } from "@website/builder/plugins/options/utils";
+import { BLOCKQUOTE_PARENT_HANDLERS, SPECIAL_BLOCKQUOTE_SELECTOR } from "@website/builder/plugins/options/utils";
 import { BlockquoteOption } from "@website/builder/plugins/options/blockquote_option";
+import { WebsiteBackgroundOption } from "@website/builder/plugins/options/background_option";
+import { withSequence } from "@html_editor/utils/resource";
+import { SNIPPET_SPECIFIC_BEFORE } from "@html_builder/utils/option_sequence";
 
 class BlockquoteOptionPlugin extends Plugin {
     static id = "blockquoteOption";
     blockquoteSelector = ".s_blockquote";
-    blockquoteExclude = `div:is(${BLOCKQUOTE_PARENT_HANDLERS}) > .s_blockquote`;
+    blockquoteExclude = SPECIAL_BLOCKQUOTE_SELECTOR;
     blockquoteDisableWidthApplyTo = ":scope > .s_blockquote";
     resources = {
         mark_color_level_selector_params: [
@@ -27,6 +30,17 @@ class BlockquoteOptionPlugin extends Plugin {
                     disableWidth: true,
                 },
             },
+            withSequence(SNIPPET_SPECIFIC_BEFORE, {
+                OptionComponent: WebsiteBackgroundOption,
+                selector: BLOCKQUOTE_PARENT_HANDLERS,
+                applyTo: this.blockquoteDisableWidthApplyTo,
+                props: {
+                    withColors: true,
+                    withImages: true,
+                    withShapes: true,
+                    withColorCombinations: true,
+                },
+            }),
         ],
     };
 }
