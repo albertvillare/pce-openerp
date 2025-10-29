@@ -2,9 +2,8 @@
 <odoo>
 <data>
 <template id="report_lot_label">
-    <t t-call="web.basic_layout">
-        <t t-set='nRows' t-value='12'/>
-        <t t-set='nCols' t-value='4'/>
+    <t t-set='nCols' t-value='4'/>
+    <t t-call="web.basic_layout" nRows="12" nCols="nCols">
         <div class="oe_structure"></div>
         <div t-foreach="[docs[x:x + nRows * nCols] for x in range(0, len(docs), nRows * nCols)]" t-as="page_docs" class="o_label_sheet" t-att-style="'padding: 20mm 8mm'">
             <table class="my-0 table table-sm table-borderless">
