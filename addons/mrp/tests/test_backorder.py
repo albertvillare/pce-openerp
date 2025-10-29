@@ -4,8 +4,16 @@ from datetime import datetime, timedelta
 
 from odoo import Command
 from odoo.addons.mrp.tests.common import TestMrpCommon
+<<<<<<< 189f0506f09249c5a7c2f7b7a5b02d9bd996014d
 from odoo.tests import tagged, Form
 from odoo.tests.common import TransactionCase
+||||||| b9e2b28479bb430cecda5b69cab0dfaca3af3642
+from odoo.tests import Form
+from odoo.tests.common import TransactionCase
+=======
+from odoo.tests import Form
+from odoo.tests.common import TransactionCase, freeze_time
+>>>>>>> 82c553675714747ea4954830d635a4c5cab85004
 
 
 @tagged('at_install', '-post_install')  # LEGACY at_install
@@ -933,6 +941,7 @@ class TestMrpWorkorderBackorder(TransactionCase):
         cls.bom_finished1.bom_line_ids[0].operation_id = cls.bom_finished1.operation_ids[0].id
         cls.bom_finished1.bom_line_ids[1].operation_id = cls.bom_finished1.operation_ids[1].id
 
+    @freeze_time('2025-10-27 12:00:00')
     def test_mrp_backorder_operations(self):
         """
         Checks that the operations'data are correclty set on a backorder:
