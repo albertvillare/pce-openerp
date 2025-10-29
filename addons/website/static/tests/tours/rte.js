@@ -1,5 +1,5 @@
 import {
-    clickOnEditAndWaitEditModeInTranslatedPage,
+    clickOnEditAndWaitEditMode,
     clickOnSave,
     insertSnippet,
     goToTheme,
@@ -124,7 +124,9 @@ registerWebsitePreviewTour('rte_translator', {
     id: "s_cover",
     name: "Cover",
     groupName: "Intro",
-}), {
+}),
+...insertSnippet({ id: "s_picture", name: "Title - Image", groupName: "Images" }),
+{
     content: "change content",
     trigger: ':iframe #wrap',
     run() {
@@ -207,23 +209,39 @@ registerWebsitePreviewTour('rte_translator', {
     run: 'click',
 }, {
     content: "translate placeholder",
-    trigger: '.modal-dialog input:first',
+    trigger: `.options-container [data-action-id='translateAttribute'][data-action-param='placeholder'] input`,
     run: "edit test Parseltongue placeholder",
 }, {
     content: "translate default value",
-    trigger: '.modal-dialog input:last',
+    trigger: `.options-container [data-action-id='translateAttribute'][data-action-param='value'] input`,
     run: "edit test Parseltongue default value",
 },
 {
-    trigger: '.modal input:value("test Parseltongue placeholder")',
-},
-{
-    content: "close modal",
-    trigger: '.modal-footer .btn-primary',
-    run: "click",
-}, {
     content: "check: input marked as translated",
     trigger: ':iframe input[placeholder="test Parseltongue placeholder"].oe_translated',
+},
+{
+    content: "Click on image",
+    trigger: ":iframe .s_picture img.o_editable_attribute[src='/web/image/website.s_picture_default_image']",
+    run: "click",
+},
+{
+    content: "Open the media dialog",
+    trigger: ".options-container [data-action-id='translateMediaSrc'][data-action-param='images']",
+    run: "click",
+},
+{
+    content: "Select another image",
+    trigger: "[aria-label='one_pixel.png']",
+    run: "click",
+},
+{
+    content: "Check: image has been modified",
+    trigger: ":iframe .s_picture img.o_editable_attribute:not([src='/web/image/website.s_picture_default_image'])",
+},
+{
+    content: "Check: image is marked as translated",
+    trigger: ":iframe .s_picture img.o_editable_attribute.o_modified_image_to_save",
 },
 ...clickOnSave(),
 {
@@ -240,6 +258,10 @@ registerWebsitePreviewTour('rte_translator', {
     trigger: ':iframe input[value="test Parseltongue default value"]',
 },
 {
+    content: "Check: image has been replaced",
+    trigger: ":iframe .s_picture img:not([src='/web/image/website.s_picture_default_image'])",
+},
+{
     trigger: ':iframe html[lang*="pa-GB"]:not(:has(#wrap p span))',
 },
 {
@@ -254,7 +276,11 @@ registerWebsitePreviewTour('rte_translator', {
     content: "Check body",
     trigger: ":iframe body:not(:has(#wrap p font:first:contains(/^paragraphs <b>describing</b>$/)))",
 },
-...clickOnEditAndWaitEditModeInTranslatedPage(),
+{
+    content: "Check: original image is still there",
+    trigger: ":iframe .s_picture img[src='/web/image/website.s_picture_default_image']",
+},
+...clickOnEditAndWaitEditMode(),
 {
     content: "select text",
     trigger: ':iframe #wrap p',
