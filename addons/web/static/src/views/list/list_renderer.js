@@ -45,6 +45,7 @@ import { MOVABLE_RECORD_TYPES } from "@web/model/relational_model/dynamic_group_
 import { ActionHelper } from "@web/views/action_helper";
 import { GroupConfigMenu } from "@web/views/view_components/group_config_menu";
 import { MultiCurrencyPopover } from "@web/views/view_components/multi_currency_popover";
+import { odoomark } from "@web/core/utils/html";
 
 /**
  * @typedef {import('@web/model/relational_model/dynamic_list').DynamicList} DynamicList
@@ -184,6 +185,7 @@ export class ListRenderer extends Component {
         /** @type {Column[]} */
         this.columns = [];
         this.editedRecord = null;
+        this.displayNameGroup = {};
         onWillRender(() => {
             this.editedRecord = this.props.list.editedRecord;
             this.allColumns = this.processAllColumn(this.props.archInfo.columns, this.props.list);
@@ -192,6 +194,10 @@ export class ListRenderer extends Component {
             this.columns = this.getActiveColumns();
             this.withHandleColumn = this.columns.some((col) => col.widget === "handle");
             this.aggregates = this.computeAggregates();
+
+            this.props.list.groups?.forEach((group) => {
+                this.displayNameGroup[group.id] = odoomark(group.formattedDisplayName);
+            });
         });
         this.multiCurrencyPopover = usePopover(MultiCurrencyPopover, {
             position: "right",

@@ -578,6 +578,7 @@ export function extractInfoFromGroupData(groupData, groupBy, fields, domain) {
         };
     }
     info.displayName = getDisplayNameFromGroupData(groupByField, info.rawValue);
+    info.formattedDisplayName = getFormattedDisplayNameFromGroupData(groupByField, info.rawValue);
     info.serverValue = getGroupServerValue(groupByField, info.value);
     info.aggregates = getAggregatesFromGroupData(groupData, fields);
     info.values = groupData.__values; // Extra data of the relational groupby field record
@@ -629,6 +630,18 @@ function getDisplayNameFromGroupData(field, rawValue) {
         case "tags": {
             return (rawValue && rawValue[1]) || field.falsy_value_label || _t("None");
         }
+    }
+    return rawValue ? String(rawValue) : field.falsy_value_label || _t("None");
+}
+
+/**
+ * @param {import("./datapoint").Field} field
+ * @param {any} rawValue
+ * @returns {string}
+ */
+function getFormattedDisplayNameFromGroupData(field, rawValue) {
+    if (field.type === "many2one") {
+        return (rawValue && rawValue[2]) || field.falsy_value_label || _t("None");
     }
     return rawValue ? String(rawValue) : field.falsy_value_label || _t("None");
 }

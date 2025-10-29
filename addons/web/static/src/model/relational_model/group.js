@@ -22,6 +22,7 @@ export class Group extends DataPoint {
         this.value = data.value;
         this.serverValue = data.serverValue;
         this.displayName = data.displayName;
+        this.formattedDisplayName = data.formattedDisplayName;
         this.aggregates = data.aggregates;
         let List;
         if (config.list.groupBy.length) {

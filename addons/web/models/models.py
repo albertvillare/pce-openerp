@@ -1145,7 +1145,7 @@ class Base(models.AbstractModel):
                 if not value:
                     return False, [(field_name, '=', False)]
                 id_ = value.id
-                return (id_, value.sudo().display_name), [(field_name, '=', id_)]
+                return (id_, value.sudo().display_name, value.sudo().with_context(formatted_display_name=True).display_name), [(field_name, '=', id_)]
 
             return formatter_many2one
 
