@@ -75,6 +75,7 @@ export class PosOrder extends Base {
                 inputTipAmount: "",
             },
             requiredPartnerDetails: {},
+            mappingOrderlinesUuid: {},
         };
     }
 
