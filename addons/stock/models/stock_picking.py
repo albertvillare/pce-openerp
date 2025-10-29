@@ -994,6 +994,9 @@ class StockPicking(models.Model):
 
     @api.depends('partner_id.name', 'partner_id.parent_id.name')
     def _compute_picking_warning_text(self):
+        self.picking_warning_text = ""
+        if not self.env.user.has_group('stock.group_warning_stock'):
+            return
         for picking in self:
             text = ''
             if partner_msg := picking.partner_id.picking_warn_msg:

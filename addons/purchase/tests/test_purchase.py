@@ -893,11 +893,14 @@ class TestPurchase(AccountTestInvoicingCommon):
                 'product_id': product_with_warning1.id,
             },
         ])
-
+        self.env.user.group_ids += self.env.ref('purchase.group_warning_purchase')
         expected_warnings = ('Test Partner - Highly infectious disease',
                              'Test Product 1 - Highly corrosive',
                              'Test Product 2 - Toxic pollutant')
         self.assertEqual(purchase_order.purchase_warning_text, '\n'.join(expected_warnings))
+        # without warning group, there should be no warning
+        self.env.user.group_ids -= self.env.ref('purchase.group_warning_purchase')
+        self.assertEqual(purchase_order.purchase_warning_text, '')
 
     def test_bill_in_purchase_matching_individual(self):
         """
