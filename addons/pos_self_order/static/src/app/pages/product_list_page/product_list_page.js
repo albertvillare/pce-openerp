@@ -154,7 +154,9 @@ export class ProductListPage extends Component {
     }
 
     getProducts(category) {
-        return category.associatedProducts || this.selfOrder.productByCategIds[category.id] || [];
+        const products =
+            category.associatedProducts || this.selfOrder.productByCategIds[category.id] || [];
+        return products.filter((p) => !this.selfOrder.snoozedProducts.has(p.id));
     }
 
     toggleSubCategoryPanel() {
