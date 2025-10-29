@@ -8,7 +8,7 @@ import { FakeUser } from "@hr/../tests/mock_server/mock_models/fake_user";
 import { HrVersion } from "./mock_server/mock_models/hr_version";
 import { HrJob } from "./mock_server/mock_models/hr_job";
 import { HrWorkLocation } from "./mock_server/mock_models/hr_work_location";
-import { ResourceResource } from "@resource/../tests/mock_server/mock_models/resource_resource";
+import { ResourceResource } from "./mock_server/mock_models/resource_resource";
 import { ResUsers } from "./mock_server/mock_models/res_users";
 import { ResPartner } from "./mock_server/mock_models/res_partner";
 
