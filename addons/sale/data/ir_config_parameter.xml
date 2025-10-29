@@ -16,4 +16,9 @@
         <field name="value">False</field>
     </record>
 
+    <record id="default_rating_request_template" model="ir.config_parameter">
+        <field name="key">sale.default_rating_request_template</field>
+        <field name="value" ref="sale.mail_template_sale_order_rating"/>
+    </record>
+
 </odoo>
