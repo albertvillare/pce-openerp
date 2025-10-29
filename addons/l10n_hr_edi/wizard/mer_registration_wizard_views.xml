@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <record id="mer_registration_form" model="ir.ui.view">
-        <field name="name">mojeracun.registration.form</field>
-        <field name="model">mojeracun.registration</field>
+    <record id="mer_registration_wizard_form" model="ir.ui.view">
+        <field name="name">mojeracun.registration.wizard.form</field>
+        <field name="model">mojeracun.registration.wizard</field>
         <field name="groups_id" eval="[Command.link(ref('account.group_account_manager'))]"/>
         <field name="arch" type="xml">
             <form>
                 <sheet>
                     <group name="mojeracun_registration" invisible="l10n_hr_mer_proxy_state not in ('not_registered', 'in_verification')">
                         <div colspan="2" class="text-muted mb-3" invisible="l10n_hr_mer_proxy_state != 'not_registered'">
-                            Send invoices and receive bills automatically over eRacun with the MojEracun service provider.
+                            Send invoices and receive bills automatically over eRacun with the MojEracun service provider.<br />
                             Requires registration on https://portal.moj-eracun.hr/.
                         </div>
 
@@ -34,11 +34,10 @@
                     <!-- edi mode info -->
                     <div colspan="2" class="row" invisible="l10n_hr_mer_proxy_state != 'not_registered'">
                         <div class="text-muted col" invisible="edi_mode != 'prod'">
-                            By clicking the button below I accept that Odoo may process my e-invoices.
+                            Enable sending e-invoices and fiscalization through MojEracun network.
                         </div>
                         <div class="text-muted col" invisible="edi_mode != 'test'">
                             Test mode allows sending e-invoices through the demo segment of MojEracun network.
-                            By clicking the button below I accept that Odoo may process my e-invoices.
                         </div>
                     </div>
                 </sheet>
