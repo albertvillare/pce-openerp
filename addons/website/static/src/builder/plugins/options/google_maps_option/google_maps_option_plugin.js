@@ -68,6 +68,17 @@ export class GoogleMapsOptionPlugin extends Plugin {
 
         /** @type {Map<HTMLElement, Deferred} */
         this.recentlyDroppedSnippetDeferredInit = new Map();
+        this.upgradeSnippets();
+    }
+
+    // TODO: Remove this method when data-vxml is reintroduced.
+    upgradeSnippets() {
+        // This is for pages which already existed before the plugin was created.
+        this.document
+            .querySelectorAll(".s_google_map")
+            .forEach((mapSnippetEl) => {
+                mapSnippetEl.classList.add("o_not_editable");
+            });
     }
 
     async onSnippetDropped({ snippetEl }) {

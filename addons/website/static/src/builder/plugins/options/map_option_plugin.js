@@ -22,6 +22,21 @@ class MapOptionPlugin extends Plugin {
         // TODO remove when the snippet will have a "Height" option.
         keep_overlay_options: (el) => el.matches(".s_map"),
     };
+
+    setup() {
+        this.upgradeSnippets();
+    }
+
+    // TODO: Remove this method when data-vxml is reintroduced.
+    upgradeSnippets() {
+        // Ensure that all map snippets have the correct editable/not-editable classes
+        // This is for pages which already existed before the plugin was created.
+        const mapSnippetEls = this.document.querySelectorAll(".s_map");
+        mapSnippetEls.forEach((mapSnippetEl) => {
+            mapSnippetEl.classList.add("o_not_editable");
+            mapSnippetEl.querySelector(".map_container").classList.remove("o_not_editable");
+        });
+    }
 }
 
 export class MapUpdateSrcAction extends BuilderAction {
