@@ -415,7 +415,7 @@ class DiscussChannel(models.Model):
                 .browse(self.env.context.get("selected_answer_id"))
                 .exists()
             )
-            if selected_answer in self.chatbot_current_step_id.answer_ids:
+            if selected_answer and selected_answer in self.chatbot_current_step_id.answer_ids:
                 # sudo - chatbot.message: finding the question message to update the user answer is allowed.
                 question_msg = (
                     self.env["chatbot.message"]
@@ -446,13 +446,14 @@ class DiscussChannel(models.Model):
                     )
                 )
 
-            self.env["chatbot.message"].sudo().create(
-                {
-                    "mail_message_id": message.id,
-                    "discuss_channel_id": self.id,
-                    "script_step_id": self.chatbot_current_step_id.id,
-                }
-            )
+            if message.message_type != 'notification':
+                self.env["chatbot.message"].sudo().create(
+                    {
+                        "mail_message_id": message.id,
+                        "discuss_channel_id": self.id,
+                        "script_step_id": self.chatbot_current_step_id.id,
+                    }
+                )
 
         if (
             # sudo: discuss.channel - visitor can access channel member history
