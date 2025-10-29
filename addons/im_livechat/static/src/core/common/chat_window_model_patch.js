@@ -26,7 +26,7 @@ const chatWindowPatch = {
         switch (this.livechatStep) {
             case CW_LIVECHAT_STEP.NONE: {
                 if (this.channel.isTransient) {
-                    this.channel.delete({ closeChatWindow: false });
+                    this.channel.delete();
                     super.close(...arguments);
                     break;
                 }
