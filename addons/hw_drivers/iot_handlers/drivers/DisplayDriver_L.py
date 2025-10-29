@@ -46,6 +46,16 @@ class DisplayDriver(Driver):
         self.customer_display_data = {}
         self.url, self.orientation = helpers.load_browser_state()
         if self.device_identifier != 'distant_display':
+<<<<<<< 224aec2308bb7725bbba238037ba874c393a2e3b
+||||||| a85f268eab4647261b18b1106223c8e18dded085
+            # helpers.get_version returns a string formatted as: <L|W><version> (L: Linux, W: Windows)
+            self.browser = 'chromium-browser' if float(helpers.get_version()[1:]) >= 24.10 else 'firefox'
+            self.browser_process_name = 'chromium' if self.browser == 'chromium-browser' else self.browser
+=======
+            # helpers.get_version returns a string formatted as: <L|W><version> (L: Linux, W: Windows)
+            self.browser = 'chromium-browser' if float(helpers.get_version()[1:8]) >= 24.10 else 'firefox'
+            self.browser_process_name = 'chromium' if self.browser == 'chromium-browser' else self.browser
+>>>>>>> e4a8a0262346f4d312f256e3769d6653547a65c0
             self._x_screen = device.get('x_screen', '0')
             self.browser = Browser(
                 self.url or 'http://localhost:8069/point_of_sale/display/' + self.device_identifier,
