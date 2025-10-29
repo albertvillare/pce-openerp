@@ -1,28 +1,45 @@
-import { after, ANIMATE, END } from "@html_builder/utils/option_sequence";
 import { Plugin } from "@html_editor/plugin";
 import { registry } from "@web/core/registry";
-import { withSequence } from "@html_editor/utils/resource";
+import { BLOCKQUOTE_PARENT_HANDLERS, SPECIAL_BLOCKQUOTE_SELECTOR } from "@website/builder/plugins/options/utils";
+import { BlockquoteOption } from "@website/builder/plugins/options/blockquote_option";
 import { WebsiteBackgroundOption } from "@website/builder/plugins/options/background_option";
+import { withSequence } from "@html_editor/utils/resource";
+import { SNIPPET_SPECIFIC_BEFORE } from "@html_builder/utils/option_sequence";
 
 class BlockquoteOptionPlugin extends Plugin {
     static id = "blockquoteOption";
-    selector = ".s_blockquote";
+    blockquoteSelector = ".s_blockquote";
+    blockquoteExclude = SPECIAL_BLOCKQUOTE_SELECTOR;
+    blockquoteDisableWidthApplyTo = ":scope > .s_blockquote";
     resources = {
-        mark_color_level_selector_params: [{ selector: this.selector }],
+        mark_color_level_selector_params: [
+            { selector: this.blockquoteSelector, exclude: this.blockquoteExclude },
+            { selector: BLOCKQUOTE_PARENT_HANDLERS, applyTo: this.blockquoteDisableWidthApplyTo },
+        ],
         builder_options: [
-            withSequence(after(ANIMATE), {
-                selector: this.selector,
+            {
+                OptionComponent: BlockquoteOption,
+                selector: this.blockquoteSelector,
+                exclude: this.blockquoteExclude,
+            },
+            {
+                OptionComponent: BlockquoteOption,
+                selector: BLOCKQUOTE_PARENT_HANDLERS,
+                applyTo: this.blockquoteDisableWidthApplyTo,
+                props: {
+                    disableWidth: true,
+                },
+            },
+            withSequence(SNIPPET_SPECIFIC_BEFORE, {
                 OptionComponent: WebsiteBackgroundOption,
+                selector: BLOCKQUOTE_PARENT_HANDLERS,
+                applyTo: this.blockquoteDisableWidthApplyTo,
                 props: {
                     withColors: true,
                     withImages: true,
                     withShapes: true,
                     withColorCombinations: true,
                 },
-            }),
-            withSequence(END, {
-                template: "website.BlockquoteOption",
-                selector: this.selector,
             }),
         ],
     };

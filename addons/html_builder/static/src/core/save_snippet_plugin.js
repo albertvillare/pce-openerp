@@ -4,7 +4,8 @@ import { withSequence } from "@html_editor/utils/resource";
 import { markup } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 
-const savableSelector = "[data-snippet], a.btn";
+const blockquote_parent_handlers = ".s_reviews_wall .row > div";
+const savableSelector = `[data-snippet], a.btn, ${blockquote_parent_handlers}`;
 // TODO `so_submit_button_selector` ?
 const savableExclude = ".o_no_save, .s_donation_donate_btn, .s_website_form_send";
 
@@ -60,6 +61,14 @@ export class SaveSnippetPlugin extends Plugin {
     }
 
     async saveSnippet(el) {
+        // When saving a blockquote parent handler, save the child blockquote instead
+        if (el.matches(blockquote_parent_handlers)) {
+            const childBlockquote = el.querySelector(".s_blockquote");
+            if (childBlockquote) {
+                el = childBlockquote;
+            }
+        }
+
         const cleanForSaveHandlers = [
             ...this.getResource("clean_for_save_handlers"),
             ({ root }) => escapeTextNodes(root),

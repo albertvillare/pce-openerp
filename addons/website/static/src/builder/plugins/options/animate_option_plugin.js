@@ -11,6 +11,7 @@ import { ANIMATE } from "@html_builder/utils/option_sequence";
 import { childNodeIndex, DIRECTIONS, nodeSize } from "@html_editor/utils/position";
 import { BuilderAction } from "@html_builder/core/builder_action";
 import { EmphasizeAnimatedText } from "./emphasize_animated_text";
+import { SPECIAL_BLOCKQUOTE_SELECTOR } from "@website/builder/plugins/options/utils";
 
 export class AnimateOptionPlugin extends Plugin {
     static id = "animateOption";
@@ -31,7 +32,7 @@ export class AnimateOptionPlugin extends Plugin {
                 OptionComponent: AnimateOption,
                 selector: ".o_animable, section .row > div, img, .fa, .btn",
                 exclude:
-                    "[data-oe-xpath], .o_not-animable, .s_col_no_resize.row > div, .s_col_no_resize, .s_social_media i.fa, .s_share i.fa",
+                    `[data-oe-xpath], .o_not-animable, .s_col_no_resize.row > div, .s_col_no_resize, .s_social_media i.fa, .s_share i.fa, ${SPECIAL_BLOCKQUOTE_SELECTOR}`,
                 props: this.animateOptionProps,
                 // todo: to implement
                 // textSelector: ".o_animated_text",
