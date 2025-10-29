@@ -411,6 +411,10 @@ export const datetimePickerService = {
                     updateValue(values.length === 2 ? values : values[0], "date", "input");
                 }
 
+                if (params.createPopover) {
+                    console.warn("HUVW")
+                }
+
                 const createPopover =
                     params.createPopover ||
                     function defaultCreatePopover(...args) {
@@ -470,7 +474,9 @@ export const datetimePickerService = {
                 });
                 const popover = createPopover(DateTimePickerPopover, {
                     async onClose() {
-                        updateValueFromInputs();
+                        if (inputsChanged.some(Boolean)) {
+                            updateValueFromInputs();
+                        }
                         setFocusClass(null);
                         restoreTargetMargin?.();
                         restoreTargetMargin = null;
