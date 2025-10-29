@@ -849,7 +849,7 @@ export class PosStore extends WithLazyGetterTrap {
             return;
         }
 
-        keepGoing = await this.handleComboProduct(values, order, configure);
+        keepGoing = await this.handleComboProduct(values, order, configure, opts);
         if (keepGoing === false) {
             return;
         }
@@ -1022,32 +1022,8 @@ export class PosStore extends WithLazyGetterTrap {
     // It will return the combo prices and the selected products
     // ---
     // This actions cannot be handled inside pos_order.js or pos_order_line.js
-    async handleComboProduct(values, order, configure = true, { line } = {}) {
-        if (values.product_tmpl_id.isCombo() && configure) {
-            const payload =
-                values?.payload && Object.keys(values?.payload).length
-                    ? values.payload
-                    : await makeAwaitable(this.dialog, ComboConfiguratorPopup, {
-                          productTemplate: values.product_tmpl_id,
-                          line: line,
-                      });
-
-            if (!payload) {
-                return false;
-            }
-
-            // Product template of combo should not have more than 1 variant.
-            const [childLineConf, comboExtraLines] = payload;
-            const comboPrices = computeComboItems(
-                values.product_tmpl_id.product_variant_ids[0],
-                childLineConf,
-                order.pricelist_id,
-                this.data.models["decimal.precision"].getAll(),
-                this.data.models["product.template.attribute.value"].getAllBy("id"),
-                comboExtraLines,
-                this.currency
-            );
-
+    async handleComboProduct(values, order, configure = true, opts = {}) {
+        const compleValue = (comboPrices) => {
             values.combo_line_ids = comboPrices.map((comboItem) => [
                 "create",
                 {
@@ -1077,6 +1053,35 @@ export class PosStore extends WithLazyGetterTrap {
                     ]),
                 },
             ]);
+        };
+        if (values.product_tmpl_id.isCombo() && configure) {
+            const payload =
+                values?.payload && Object.keys(values?.payload).length
+                    ? values.payload
+                    : await makeAwaitable(this.dialog, ComboConfiguratorPopup, {
+                          productTemplate: values.product_tmpl_id,
+                          line: opts.line,
+                      });
+
+            if (!payload) {
+                return false;
+            }
+
+            // Product template of combo should not have more than 1 variant.
+            const [childLineConf, comboExtraLines] = payload;
+            const comboPrices = computeComboItems(
+                values.product_tmpl_id.product_variant_ids[0],
+                childLineConf,
+                order.pricelist_id,
+                this.data.models["decimal.precision"].getAll(),
+                this.data.models["product.template.attribute.value"].getAllBy("id"),
+                comboExtraLines,
+                this.currency
+            );
+
+            compleValue(comboPrices);
+        } else if (!configure && opts.comboOpts) {
+            compleValue(opts.comboOpts);
         }
 
         return true;
@@ -2714,6 +2719,271 @@ export class PosStore extends WithLazyGetterTrap {
             fastPaymentMethod: paymentMethod,
         });
         await validation.validateOrder(false);
+    }
+
+    handlePreparationHistory(srcPrep, destPrep, srcLine, destLine, qty) {
+        const srcKey = srcLine.preparationKey;
+        const destKey = destLine.preparationKey;
+        const srcQty = srcPrep[srcKey]?.quantity;
+
+        if (srcQty) {
+            if (srcQty <= qty) {
+                const newPrep = { ...srcPrep[srcKey], uuid: destLine.uuid };
+                destPrep[destKey] = newPrep;
+                delete srcPrep[srcKey];
+            } else {
+                srcPrep[srcKey].quantity = srcQty - qty;
+                destPrep[destKey] = { ...srcPrep[srcKey], uuid: destLine.uuid, quantity: qty };
+            }
+        }
+    }
+
+    get isSelectedLineCombo() {
+        const selectedOrderline = this.selectedOrder.getSelectedOrderline();
+        return selectedOrderline && selectedOrderline.isPartOfCombo();
+    }
+
+    get applicableProductCombo() {
+        const productInOrder = {};
+        this.selectedOrder.lines.forEach((l) => {
+            if (l.combo_parent_id || (l.combo_line_ids && l.combo_line_ids.length)) {
+                return;
+            }
+            const pid = l.product_id.id;
+            if (!productInOrder[pid]) {
+                productInOrder[pid] = {};
+            }
+            productInOrder[pid][l.uuid] = l.qty;
+        });
+        const matchingCombos = [];
+        for (const comboProduct of this.models["product.template"].filter(
+            (p) => p.type == "combo"
+        )) {
+            const combos = comboProduct.combo_ids;
+            const availableQty = JSON.parse(JSON.stringify(productInOrder));
+            const quantityTaken = {};
+            let comboQty = Infinity;
+
+            for (const combo of combos) {
+                if (combo.is_upsell) {
+                    continue;
+                }
+                const comboId = combo.id;
+                const minQty = combo.qty_free;
+                const totalQtyAvailable = combo.combo_item_ids.reduce((sum, item) => {
+                    const productId = item.product_id.id;
+                    if (availableQty[productId]) {
+                        return (
+                            sum +
+                            Object.values(availableQty[productId]).reduce(
+                                (sum, lineQty) => sum + lineQty,
+                                0
+                            )
+                        );
+                    }
+                    return sum;
+                }, 0);
+                quantityTaken[comboId] = {};
+
+                if (totalQtyAvailable < minQty && !combo.is_upsell) {
+                    // Not enough to satisfy qty_free for this combo group
+                    comboQty = 0;
+                    break;
+                }
+
+                if (totalQtyAvailable >= minQty) {
+                    comboQty = Math.min(totalQtyAvailable / minQty, comboQty);
+                }
+            }
+
+            if (comboQty === 0) {
+                continue;
+            }
+
+            if (comboQty == Infinity) {
+                // The combo product is composed of only upsell combo choices
+                // We do not propose it as applicable or upsell
+                continue;
+            }
+
+            const combinations = [];
+            for (let i = 0; i < comboQty; i++) {
+                const quantityTaken = {};
+                for (const combo of combos) {
+                    const comboId = combo.id;
+                    const totalQtyAvailable = combo.combo_item_ids.reduce((sum, item) => {
+                        const productId = item.product_id.id;
+                        if (availableQty[productId]) {
+                            return (
+                                sum +
+                                Object.values(availableQty[productId]).reduce(
+                                    (sum, lineQty) => sum + lineQty,
+                                    0
+                                )
+                            );
+                        }
+                        return sum;
+                    }, 0);
+                    let qtyNeeded = Math.min(
+                        Math.ceil(totalQtyAvailable / comboQty),
+                        combo.qty_max
+                    );
+                    quantityTaken[comboId] = {};
+
+                    for (const item of combo.combo_item_ids) {
+                        const productId = item.product_id.id;
+                        if (!availableQty[productId]) {
+                            continue;
+                        }
+                        for (const [line, qty] of Object.entries(availableQty[productId])) {
+                            if (qtyNeeded === 0) {
+                                break;
+                            }
+                            const takeQty = Math.min(qty, qtyNeeded);
+                            quantityTaken[comboId][line] = {
+                                qty: takeQty,
+                                combo_item: item,
+                            };
+                            availableQty[productId][line] -= takeQty;
+                            qtyNeeded -= takeQty;
+                        }
+                    }
+                    if (combo.is_upsell) {
+                        quantityTaken[comboId].upsell = true;
+                    }
+                }
+                combinations.push(quantityTaken);
+            }
+
+            matchingCombos.push({
+                productTmpl: comboProduct,
+                combinations,
+            });
+        }
+        return matchingCombos;
+    }
+    async createComboFromLines(productTmpl, combinations) {
+        const concernedLinesQty = {};
+        combinations.forEach((items) => {
+            for (const combo of Object.values(items)) {
+                for (const uuid of Object.keys(combo)) {
+                    const line = this.selectedOrder.lines.find((l) => l.uuid === uuid);
+                    if (!line) {
+                        continue;
+                    }
+                    concernedLinesQty[uuid] = line.qty;
+                }
+            }
+        });
+        for (const [index, items] of combinations.entries()) {
+            const payload = await makeAwaitable(this.dialog, ComboConfiguratorPopup, {
+                productTemplate: productTmpl,
+                values: items,
+                title:
+                    combinations.length > 1
+                        ? productTmpl.display_name + ` ${index + 1}/${combinations.length}`
+                        : null,
+            });
+            if (!payload) {
+                continue;
+            }
+
+            const comboPrices = computeComboItems(
+                productTmpl.product_variant_ids[0],
+                payload[0],
+                this.selectedOrder.pricelist_id,
+                this.data.models["decimal.precision"].getAll(),
+                this.data.models["product.template.attribute.value"].getAllBy("id"),
+                payload[1],
+                this.currency
+            );
+
+            const comboLine = await this.addLineToCurrentOrder(
+                { product_tmpl_id: productTmpl },
+                { comboOpts: comboPrices },
+                false
+            );
+
+            const linkOldNewLines = {};
+            comboLine.combo_line_ids.forEach((cl) => {
+                linkOldNewLines[cl.uuid] = 0;
+            });
+
+            const oldLines = this.selectedOrder.lines.filter((l) =>
+                Object.keys(concernedLinesQty).includes(l.uuid)
+            );
+
+            for (const oldLine of oldLines) {
+                const possibleLinkedComboLines = this.findComboLinesByOldLine(oldLine, comboLine);
+                for (const link of possibleLinkedComboLines) {
+                    if (linkOldNewLines[link.uuid] >= link.qty) {
+                        continue;
+                    }
+                    if (link.qty >= concernedLinesQty[oldLine.uuid]) {
+                        this.handlePreparationHistory(
+                            this.selectedOrder.last_order_preparation_change.lines,
+                            this.selectedOrder.last_order_preparation_change.lines,
+                            oldLine,
+                            link,
+                            concernedLinesQty[oldLine.uuid]
+                        );
+                        linkOldNewLines[link.uuid] += concernedLinesQty[oldLine.uuid];
+                        concernedLinesQty[oldLine.uuid] = 0;
+                        break;
+                    } else {
+                        this.handlePreparationHistory(
+                            this.selectedOrder.last_order_preparation_change.lines,
+                            this.selectedOrder.last_order_preparation_change.lines,
+                            oldLine,
+                            link,
+                            link.qty
+                        );
+                        linkOldNewLines[link.uuid] += link.qty;
+                        concernedLinesQty[oldLine.uuid] -= link.qty;
+                    }
+                }
+            }
+
+            // make orderline ignored by preparation printers
+            comboLine.setHasChange(false);
+            comboLine.uiState.ignorePreparation = true;
+        }
+        for (const [lineUuid, newQty] of Object.entries(concernedLinesQty)) {
+            const line = this.models["pos.order.line"].getBy("uuid", lineUuid);
+            if (newQty > 0) {
+                line.setQuantity(newQty);
+            } else {
+                line.order_id.removeOrderline(line);
+            }
+        }
+        return;
+    }
+    findComboLinesByOldLine(oldLine, comboProduct) {
+        // Link future new lines to old lines for preparation history tracking
+        return comboProduct.combo_line_ids.filter((cl) => {
+            if (cl.product_id.id !== oldLine.product_id.id) {
+                return false;
+            }
+            if (cl.full_product_name !== oldLine.full_product_name) {
+                return false;
+            }
+            return true;
+        });
+    }
+    breakCombo(orderline) {
+        if (!this.isSelectedLineCombo) {
+            return;
+        }
+        const order = this.selectedOrder;
+        for (const line of orderline.combo_line_ids) {
+            line.combo_parent_id = false;
+            line.setUnitPrice(
+                line.product_id.getPrice(order.pricelist_id, line.qty, 0, false, line.product_id)
+            );
+        }
+        const preparationKey = orderline.preparationKey;
+        order.removeOrderline(orderline, false);
+        delete order.last_order_preparation_change.lines[preparationKey];
     }
 }
 
