@@ -5,6 +5,7 @@ import { DisableSnippetsPlugin } from "@html_builder/core/disable_snippets_plugi
 import { OperationPlugin } from "@html_builder/core/operation_plugin";
 import { SavePlugin } from "@html_builder/core/save_plugin";
 import { SetupEditorPlugin } from "@html_builder/core/setup_editor_plugin";
+import { TranslateSetupEditorPlugin } from "./plugins/translate_setup_editor_plugin";
 import { VisibilityPlugin } from "@html_builder/core/visibility_plugin";
 import { removePlugins } from "@html_builder/utils/utils";
 import { closestElement } from "@html_editor/utils/dom_traversal";
@@ -52,7 +53,12 @@ const TRANSLATION_PLUGINS = [
     DisableSnippetsPlugin,
     SavePlugin,
     SetupEditorPlugin,
+<<<<<<< bc74c9c84e4f3100114cd906e7bb7bc19a9c1878
     WebsiteSetupEditorPlugin,
+||||||| 96bc421d30f34a8bfc10dde93c2f283809a8a3e3
+=======
+    TranslateSetupEditorPlugin,
+>>>>>>> ec8457a38181721a170fc9d5e7b2596cd016e5d5
     VisibilityPlugin,
     PopupVisibilityPlugin,
     SaveTranslationPlugin,

@@ -27,6 +27,13 @@ import { RemovePlugin } from "./remove_plugin";
 import { SavePlugin } from "./save_plugin";
 import { SaveSnippetPlugin } from "./save_snippet_plugin";
 import { SetupEditorPlugin } from "./setup_editor_plugin";
+<<<<<<< bc74c9c84e4f3100114cd906e7bb7bc19a9c1878
+||||||| 96bc421d30f34a8bfc10dde93c2f283809a8a3e3
+import { VersionControlPlugin } from "./version_control_plugin";
+=======
+import { CoreSetupEditorPlugin } from "./core_setup_editor_plugin";
+import { VersionControlPlugin } from "./version_control_plugin";
+>>>>>>> ec8457a38181721a170fc9d5e7b2596cd016e5d5
 import { VisibilityPlugin } from "./visibility_plugin";
 import { FieldChangeReplicationPlugin } from "./field_change_replication_plugin";
 import { BuilderContentEditablePlugin } from "./builder_content_editable_plugin";
@@ -73,6 +80,7 @@ export const CORE_PLUGINS = [
     DisableSnippetsPlugin,
     MediaWebsitePlugin,
     SetupEditorPlugin,
+    CoreSetupEditorPlugin,
     SavePlugin,
     VisibilityPlugin,
     DropZoneSelectorPlugin,
