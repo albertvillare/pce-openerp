@@ -67,10 +67,8 @@ export class DiscussChannel extends Record {
         onDelete: (r) => r?.delete(),
     });
 
-    delete(options = { closeChatWindow: true }) {
-        if (this.chatWindow?.exists() && options.closeChatWindow) {
-            this.chatWindow.close();
-        }
+    delete() {
+        this.chatWindow.close();
         super.delete(...arguments);
     }
 
