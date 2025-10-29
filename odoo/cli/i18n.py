@@ -4,7 +4,7 @@ import sys
 import textwrap
 from pathlib import Path
 
-from odoo import SUPERUSER_ID
+from odoo import SUPERUSER_ID, api
 from odoo.api import Environment
 from odoo.cli.command import Command
 from odoo.modules import get_module_path
@@ -155,7 +155,10 @@ class I18n(Command):
             translation_importer = TranslationImporter(cr)
             language = self._get_languages(env, [parsed_args.language])
             if not language:
-                self.import_parser.error("No valid language has been provided")
+                hint_msg = ""
+                if parsed_lang := self._get_languages(env, parsed_args.language, active_test=False):
+                    hint_msg = f"\nYou can install this language by: odoo-bin i18n loadlang -d {parsed_args.db_name} {parsed_lang.code}"
+                self.export_parser.error("No valid language has been provided. " + hint_msg)
             for path in paths:
                 with path.open("rb") as infile:
                     translation_importer.load(infile, path.suffix.removeprefix('.'), language.code)
@@ -200,7 +203,10 @@ class I18n(Command):
             languages = self._get_languages(env, parsed_args.languages)
             languages_count = len(languages) + export_pot
             if languages_count == 0:
-                self.export_parser.error("No valid language has been provided")
+                hint_msg = ""
+                if parsed_langs := self._get_languages(env, parsed_args.languages, active_test=False):
+                    hint_msg = f"\nYou can install this language by: odoo-bin i18n loadlang -d {parsed_args.db_name} {parsed_langs[0].code}"
+                self.export_parser.error("No valid language has been provided. " + hint_msg)
 
             if parsed_args.output:
                 self._export_file(env, module_names, languages.code, parsed_args.output)
