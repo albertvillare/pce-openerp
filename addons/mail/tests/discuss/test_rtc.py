@@ -259,7 +259,16 @@ class TestChannelRTC(MailCommon):
     def test_11_start_call_in_group_should_invite_all_members_to_call(self):
         test_user = self.env['res.users'].sudo().create({'name': "Test User", 'login': 'test'})
         test_guest = self.env['mail.guest'].sudo().create({'name': "Test Guest"})
+<<<<<<< c7ea537b3da7ebe4e46b03997a2e6d8d56e09eab
         channel = self.env['discuss.channel']._create_group(partners_to=(self.user_employee.partner_id + test_user.partner_id).ids)
+||||||| 981b2bf655a58c7b36feed7d06de0ab30eb1f6b7
+        channel = self.env['discuss.channel'].create_group(partners_to=(self.user_employee.partner_id + test_user.partner_id).ids)
+=======
+        self.env["bus.presence"]._update_presence(
+            inactivity_period=0, identity_field="guest_id", identity_value=test_guest.id
+        )
+        channel = self.env['discuss.channel'].create_group(partners_to=(self.user_employee.partner_id + test_user.partner_id).ids)
+>>>>>>> 09e4810ef939e4c875e9945a91067a60188dcd71
         channel.add_members(guest_ids=test_guest.ids)
         channel_member_test_user = channel.sudo().channel_member_ids.filtered(lambda channel_member: channel_member.partner_id == test_user.partner_id)
         channel_member_test_guest = channel.sudo().channel_member_ids.filtered(lambda channel_member: channel_member.guest_id == test_guest)
@@ -446,7 +455,16 @@ class TestChannelRTC(MailCommon):
     def test_20_join_call_should_cancel_pending_invitations(self):
         test_user = self.env['res.users'].sudo().create({'name': "Test User", 'login': 'test'})
         test_guest = self.env['mail.guest'].sudo().create({'name': "Test Guest"})
+<<<<<<< c7ea537b3da7ebe4e46b03997a2e6d8d56e09eab
         channel = self.env['discuss.channel']._create_group(partners_to=(self.user_employee.partner_id + test_user.partner_id).ids)
+||||||| 981b2bf655a58c7b36feed7d06de0ab30eb1f6b7
+        channel = self.env['discuss.channel'].create_group(partners_to=(self.user_employee.partner_id + test_user.partner_id).ids)
+=======
+        self.env["bus.presence"]._update_presence(
+            inactivity_period=0, identity_field="guest_id", identity_value=test_guest.id
+        )
+        channel = self.env['discuss.channel'].create_group(partners_to=(self.user_employee.partner_id + test_user.partner_id).ids)
+>>>>>>> 09e4810ef939e4c875e9945a91067a60188dcd71
         channel.add_members(guest_ids=test_guest.ids)
         channel_member = channel.sudo().channel_member_ids.filtered(lambda channel_member: channel_member.partner_id == self.user_employee.partner_id)
         channel_member._rtc_join_call()
@@ -660,7 +678,16 @@ class TestChannelRTC(MailCommon):
     def test_21_leave_call_should_cancel_pending_invitations(self):
         test_user = self.env['res.users'].sudo().create({'name': "Test User", 'login': 'test'})
         test_guest = self.env['mail.guest'].sudo().create({'name': "Test Guest"})
+<<<<<<< c7ea537b3da7ebe4e46b03997a2e6d8d56e09eab
         channel = self.env['discuss.channel']._create_group(partners_to=(self.user_employee.partner_id + test_user.partner_id).ids)
+||||||| 981b2bf655a58c7b36feed7d06de0ab30eb1f6b7
+        channel = self.env['discuss.channel'].create_group(partners_to=(self.user_employee.partner_id + test_user.partner_id).ids)
+=======
+        self.env["bus.presence"]._update_presence(
+            inactivity_period=0, identity_field="guest_id", identity_value=test_guest.id
+        )
+        channel = self.env['discuss.channel'].create_group(partners_to=(self.user_employee.partner_id + test_user.partner_id).ids)
+>>>>>>> 09e4810ef939e4c875e9945a91067a60188dcd71
         channel.add_members(guest_ids=test_guest.ids)
         channel_member = channel.sudo().channel_member_ids.filtered(lambda channel_member: channel_member.partner_id == self.user_employee.partner_id)
         channel_member._rtc_join_call()
@@ -784,7 +811,16 @@ class TestChannelRTC(MailCommon):
     def test_25_lone_call_participant_leaving_call_should_cancel_pending_invitations(self):
         test_user = self.env['res.users'].sudo().create({'name': "Test User", 'login': 'test'})
         test_guest = self.env['mail.guest'].sudo().create({'name': "Test Guest"})
+<<<<<<< c7ea537b3da7ebe4e46b03997a2e6d8d56e09eab
         channel = self.env['discuss.channel']._create_group(partners_to=(self.user_employee.partner_id + test_user.partner_id).ids)
+||||||| 981b2bf655a58c7b36feed7d06de0ab30eb1f6b7
+        channel = self.env['discuss.channel'].create_group(partners_to=(self.user_employee.partner_id + test_user.partner_id).ids)
+=======
+        self.env["bus.presence"]._update_presence(
+            inactivity_period=0, identity_field="guest_id", identity_value=test_guest.id
+        )
+        channel = self.env['discuss.channel'].create_group(partners_to=(self.user_employee.partner_id + test_user.partner_id).ids)
+>>>>>>> 09e4810ef939e4c875e9945a91067a60188dcd71
         channel.add_members(guest_ids=test_guest.ids)
         channel_member = channel.sudo().channel_member_ids.filtered(lambda channel_member: channel_member.partner_id == self.user_employee.partner_id)
         channel_member_test_user = channel.sudo().channel_member_ids.filtered(lambda channel_member: channel_member.partner_id == test_user.partner_id)
@@ -908,7 +944,16 @@ class TestChannelRTC(MailCommon):
     def test_30_add_members_while_in_call_should_invite_new_members_to_call(self):
         test_user = self.env['res.users'].sudo().create({'name': "Test User", 'login': 'test'})
         test_guest = self.env['mail.guest'].sudo().create({'name': "Test Guest"})
+<<<<<<< c7ea537b3da7ebe4e46b03997a2e6d8d56e09eab
         channel = self.env['discuss.channel']._create_group(partners_to=self.user_employee.partner_id.ids)
+||||||| 981b2bf655a58c7b36feed7d06de0ab30eb1f6b7
+        channel = self.env['discuss.channel'].create_group(partners_to=self.user_employee.partner_id.ids)
+=======
+        self.env["bus.presence"]._update_presence(
+            inactivity_period=0, identity_field="guest_id", identity_value=test_guest.id
+        )
+        channel = self.env['discuss.channel'].create_group(partners_to=self.user_employee.partner_id.ids)
+>>>>>>> 09e4810ef939e4c875e9945a91067a60188dcd71
         channel_member = channel.sudo().channel_member_ids.filtered(lambda member: member.partner_id == self.user_employee.partner_id)
         now = fields.Datetime.now()
         with patch.object(fields.Datetime, 'now', lambda: now + relativedelta(seconds=5)):

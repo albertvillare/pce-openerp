@@ -162,6 +162,7 @@ class ChatbotCase(MailCommon, chatbot_common.ChatbotCase):
         member_bot = discuss_channel.channel_member_ids.filtered(
             lambda m: m.partner_id == self.chatbot_script.operator_partner_id
         )
+<<<<<<< c7ea537b3da7ebe4e46b03997a2e6d8d56e09eab
         member_bot_data = {
             "create_date": fields.Datetime.to_string(member_bot.create_date),
             "fetched_message_id": False,
@@ -415,6 +416,20 @@ class ChatbotCase(MailCommon, chatbot_common.ChatbotCase):
             )
         self.assertEqual(discuss_channel.name, "OdooBot Ernest Employee")
         self.assertEqual(discuss_channel.livechat_operator_id, self.partner_employee)
+||||||| 981b2bf655a58c7b36feed7d06de0ab30eb1f6b7
+        guest_member = discuss_channel.channel_member_ids.filtered(lambda m: bool(m.guest_id))
+        self_member._rtc_join_call()
+        self.assertTrue(guest_member.rtc_inviting_session_id)
+        self.assertFalse(bot_member.rtc_inviting_session_id)
+=======
+        guest_member = discuss_channel.channel_member_ids.filtered(lambda m: bool(m.guest_id))
+        self.env["bus.presence"]._update_presence(
+            inactivity_period=0, identity_field="guest_id", identity_value=guest_member.guest_id.id
+        )
+        self_member._rtc_join_call()
+        self.assertTrue(guest_member.rtc_inviting_session_id)
+        self.assertFalse(bot_member.rtc_inviting_session_id)
+>>>>>>> 09e4810ef939e4c875e9945a91067a60188dcd71
 
     def test_chatbot_multiple_rules_on_same_url(self):
         bob_user = new_test_user(
