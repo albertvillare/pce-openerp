@@ -10,27 +10,20 @@ from odoo.tests.common import new_test_user
 class TestWarehouse(TestStockCommon):
 
     def test_inventory_product(self):
-        # `property_stock_inventory` is company dependent, so we need a product with a company
-        storable_product = self.env['product.product'].create({
-            'company_id': self.company.id,
-            'is_storable': True,
-            'name': 'Storable Product',
-            'type': 'consu',
-        })
+        self.product_1.is_storable = True
 
         product_1_quant = self.env['stock.quant'].with_context(inventory_mode=True).create({
-            'product_id': storable_product.id,
+            'product_id': self.product_1.id,
             'inventory_quantity': 50.0,
             'location_id': self.warehouse_1.lot_stock_id.id,
         })
         product_1_quant.action_apply_inventory()
-
         # Make sure the inventory was successful
-        move_in_id = self.env['stock.move'].search([('is_inventory', '=', True), ('product_id', '=', storable_product.id)])
+        move_in_id = self.env['stock.move'].search([('is_inventory', '=', True), ('product_id', '=', self.product_1.id)])
         self.assertEqual(len(move_in_id), 1)
         self.assertEqual(move_in_id.product_qty, 50.0)
         self.assertEqual(product_1_quant.quantity, 50.0)
-        self.assertEqual(move_in_id.product_uom, storable_product.uom_id)
+        self.assertEqual(move_in_id.product_uom, self.product_1.uom_id)
         self.assertEqual(move_in_id.state, 'done')
 
         # Update the inventory, set to 35
@@ -38,24 +31,24 @@ class TestWarehouse(TestStockCommon):
         product_1_quant.action_apply_inventory()
 
         # Check related move and quants
-        move_ids = self.env['stock.move'].search([('is_inventory', '=', True), ('product_id', '=', storable_product.id)])
+        move_ids = self.env['stock.move'].search([('is_inventory', '=', True), ('product_id', '=', self.product_1.id)])
         self.assertEqual(len(move_ids), 2)
         move_out_id = move_ids[-1]
         self.assertEqual(move_out_id.product_qty, 15.0)
         self.assertEqual(move_out_id.location_id, self.warehouse_1.lot_stock_id)
-        self.assertEqual(move_out_id.location_dest_id, storable_product.property_stock_inventory)  # Inventory loss
+        self.assertEqual(move_out_id.location_dest_id, self.product_1.property_stock_inventory)  # Inventory loss
         self.assertEqual(move_out_id.state, 'done')
 
-        quants = self.env['stock.quant']._gather(storable_product, storable_product.property_stock_inventory)
+        quants = self.env['stock.quant']._gather(self.product_1, self.product_1.property_stock_inventory)
         self.assertEqual(len(quants), 1)  # One quant created for inventory loss
 
         # Check quantity of product in various locations: current, its parent, brother and other
-        self.assertEqual(self.env['stock.quant']._gather(storable_product, self.warehouse_1.lot_stock_id).quantity, 35.0)
-        self.assertEqual(self.env['stock.quant']._gather(storable_product, self.warehouse_1.lot_stock_id.location_id).quantity, 35.0)
-        self.assertEqual(self.env['stock.quant']._gather(storable_product, self.warehouse_1.view_location_id).quantity, 35.0)
+        self.assertEqual(self.env['stock.quant']._gather(self.product_1, self.warehouse_1.lot_stock_id).quantity, 35.0)
+        self.assertEqual(self.env['stock.quant']._gather(self.product_1, self.warehouse_1.lot_stock_id.location_id).quantity, 35.0)
+        self.assertEqual(self.env['stock.quant']._gather(self.product_1, self.warehouse_1.view_location_id).quantity, 35.0)
 
-        self.assertEqual(self.env['stock.quant']._gather(storable_product, self.warehouse_1.wh_input_stock_loc_id).quantity, 0.0)
-        self.assertEqual(self.env['stock.quant']._gather(storable_product, self.env.ref('stock.stock_location_stock')).quantity, 0.0)
+        self.assertEqual(self.env['stock.quant']._gather(self.product_1, self.warehouse_1.wh_input_stock_loc_id).quantity, 0.0)
+        self.assertEqual(self.env['stock.quant']._gather(self.product_1, self.env.ref('stock.stock_location_stock')).quantity, 0.0)
 
     def test_initial_quant_location(self):
         """
