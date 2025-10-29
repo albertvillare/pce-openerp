@@ -42,7 +42,12 @@
         'p-2': ui.isSmall,
         'o-px-1_5 py-2': !ui.isSmall and store.discuss.isSidebarCompact,
         'o-p-1_5': !ui.isSmall and !store.discuss.isSidebarCompact,
-    }"><i class="oi fa-fw oi-user-plus"/></button>
+    }">
+        <svg width="14" height="11" viewBox="0 0 14 11" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M10 0C10.5523 0 11 0.447715 11 1V4.09961L14 2V9L11 6.89941V10C11 10.5523 10.5523 11 10 11H1C0.447715 11 1.61065e-08 10.5523 0 10V1C0 0.447715 0.447715 1.61064e-08 1 0H10ZM5 5H2V6H5V9H6V6H9V5H6V2H5V5Z" fill="currentColor"/>
+        </svg>
+
+    </button>
 </t>
 
 </templates>
