@@ -1817,6 +1817,7 @@ header {
         z-index: $o-mega-menu-zindex;
         max-width: $offcanvas-horizontal-width;
         opacity: 0;
+        pointer-events: none;
 
         section {
             @include transition(transform $offcanvas-transition-duration ease-in-out, visibility $offcanvas-transition-duration ease-in-out);
