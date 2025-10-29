@@ -140,6 +140,8 @@
             'mass_mailing/static/src/scss/mass_mailing_mobile_preview.scss',
             'mass_mailing/static/src/js/mailing_m2o_filter.js',
             'mass_mailing/static/src/xml/mailing_filter_widget.xml',
+            'mass_mailing/static/src/js/mailing_mailing_test_iframe.js',
+            'mass_mailing/static/src/xml/mailing_mailing_test_iframe.xml',
             'mass_mailing/static/src/js/tours/**/*',
         ],
         'web.assets_backend_lazy': [
