@@ -846,6 +846,13 @@ export class FormOptionPlugin extends Plugin {
             return textMessages[comparator];
         }
 
+        if (condition && comparator === "wordlist") {
+            const wordlist = JSON.parse(condition);
+            const allTrueWords = wordlist.filter(obj => obj.contains).map(obj => obj.word);
+            const allFalseWords = wordlist.filter(obj => !obj.contains).map(obj => obj.word);
+            return _t("This field must contain '%(allTrueWords)s' words & must not contain '%(allFalseWords)s' words.", { allTrueWords, allFalseWords });
+        }
+
         if (["date", "datetime"].includes(type)) {
             const format = type === "date" ? localization.dateFormat : localization.dateTimeFormat;
             const start = formatDate(DateTime.fromSeconds(parseInt(condition)), { format });

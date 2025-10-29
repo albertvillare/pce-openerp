@@ -153,6 +153,16 @@ export class FormFieldOption extends BaseOptionComponent {
             !["set", "!set"].includes(el.dataset.visibilityComparator)
         );
     }
+    get showWordList() {
+        const el = this.env.getEditingElement();
+        const currentFieldInputEl = getCurrentFieldInputEl(el);
+        return (
+            el.dataset.requirementComparator &&
+            !this.domStateCurrentFieldInput.hasDateTimePicker &&
+            (this.domStateCurrentFieldInput.isTextArea ||
+                ["text"].includes(currentFieldInputEl.type))
+        );
+    }
     /**
      * Determines the visibility of the text condition input field used for
      * validation.
@@ -165,8 +175,8 @@ export class FormFieldOption extends BaseOptionComponent {
         return (
             el.dataset.requirementComparator &&
             !this.domStateCurrentFieldInput.hasDateTimePicker &&
-            (this.domStateCurrentFieldInput.isTextArea ||
-                this.canHaveTextValidationCondition.includes(currentFieldInputEl.type))
+            currentFieldInputEl.type !== "text" &&
+                this.canHaveTextValidationCondition.includes(currentFieldInputEl.type)
         );
     }
     get isTextConditionOperatorVisible() {

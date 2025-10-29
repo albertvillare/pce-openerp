@@ -695,6 +695,19 @@ export class Form extends Interaction {
                 return value.includes(comparable);
             case "!substring":
                 return !value.includes(comparable);
+            case "wordlist":
+                const wordlist = JSON.parse(comparable);
+                  // every true-word must be found
+                const allTruePresent = wordlist
+                    .filter(obj => obj.contains)
+                    .every(obj => value.includes(obj.word));
+
+                // every false-word must NOT be found
+                const allFalseAbsent = wordlist
+                    .filter(obj => !obj.contains)
+                    .every(obj => !value.includes(obj.word));
+
+                return allTruePresent && allFalseAbsent;
             case "equal":
             case "selected":
                 return value === comparable;
