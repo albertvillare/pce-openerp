@@ -231,9 +231,18 @@ export class Form extends Interaction {
         // default values...)
         if (dataForValues || Object.keys(this.preFillValues).length) {
             dataForValues = dataForValues || {};
+<<<<<<< aad5cf48ab7b48da57b5feb993cd1c4a4967216c
             const fieldNames = [...this.el.querySelectorAll("[name]")].map(
                 (el) => el.name
             );
+||||||| 10b9b144a8a38014f0d2434dc05f89d2e6179b34
+            const fieldNames = [...this.el.querySelectorAll("[name]")].map((el) => el.name);
+=======
+            const fieldNames = [...this.el.querySelectorAll("[name]")]
+                .filter((el) => !["submit", "button", "image", "reset", "file"].includes(el.type))
+                .map((el) => el.name);
+
+>>>>>>> c65b68493d9196edcd03b4faa237e645ff2d2f13
             // All types of inputs do not have a value property (eg:hidden),
             // for these inputs any function that is supposed to put a value
             // property actually puts a HTML value attribute. Because of
