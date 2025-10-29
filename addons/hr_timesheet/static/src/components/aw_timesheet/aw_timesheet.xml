@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+  <t t-name="hr_timesheet.ActivityWatchTimesheet">
+    <div class="o_activitywatch_sync d-flex">
+      <!-- LEFT SIDE: suggestions -->
+      <div class="o_suggestions w-50 pe-3">
+        <t t-if="state.loading">
+          <span>Loading ActivityWatch data...</span>
+        </t>
+        <t t-else="">
+          <t t-foreach="Object.keys(state.grouped)" t-as="groupKey" t-key="groupKey">
+            <div class="card mb-3 p-3 shadow-sm">
+              <!-- group title -->
+              <t t-set="ids" t-value="groupKey.split('_')"/>
+              <t t-set="project_id" t-value="parseId(ids[0])"/>
+              <t t-set="task_id" t-value="parseId(ids[1])"/>
+              <h6>
+                Project <t t-esc="project_id || 'Unknownd Project'"/> /
+                Task <t t-esc="task_id || 'Unknownd Task'"/>
+              </h6>
+
+              <!-- list of activities inside this group -->
+              <ul class="list-group mb-2">
+                <t t-foreach="Object.keys(state.grouped[groupKey])" t-as="title" t-key="title">
+                  <li class="list-group-item d-flex justify-content-between align-items-center py-1">
+                    <span><t t-esc="title"/></span>
+                    <span class="badge bg-light text-dark">
+                      <t t-esc="(state.grouped[groupKey][title] / 60).toFixed(1)"/> min
+                    </span>
+                    <button
+                      class="btn btn-primary btn-sm ms-2"
+                      t-on-click="() => onTake(groupKey, title)"
+                    >
+                      Take
+                    </button>
+                  </li>
+                </t>
+              </ul>
+            </div>
+          </t>
+        </t>
+      </div>
+
+      <!-- RIGHT SIDE: form - just for poc, to check later-->
+      <div class="o_form flex-grow-1 border-start ps-3">
+
+        <t t-if="!state.selected">
+          <em>Select an activity to create a timesheet.</em>
+        </t>
+        <t t-else="">
+          <form t-on-submit="createTimesheet" class="p-3">
+            <h5><t t-esc="state.selected.description"/></h5>
+            <div class="mb-2">
+              <label>Project ID</label>
+              <input type="number" name="project_id" class="form-control"
+                     t-att-value="state.selected.project_id"/>
+            </div>
+            <div class="mb-2">
+              <label>Task ID</label>
+              <input type="number" name="task_id" class="form-control"
+                     t-att-value="state.selected.task_id"/>
+            </div>
+            <div class="mb-2">
+              <label>Description</label>
+              <textarea name="description" class="form-control">
+                <t t-esc="state.selected.description"/>
+              </textarea>
+            </div>
+            <div class="mb-2">
+              <label>Duration (hours)</label>
+              <input type="number" step="0.01" name="unit_amount" class="form-control"
+                     t-att-value="(state.selected.duration / 3600).toFixed(2)"/>
+            </div>
+            <button type="submit" class="btn btn-success">Create Timesheet</button>
+          </form>
+        </t>
+      </div>
+    </div>
+  </t>
+</templates>
