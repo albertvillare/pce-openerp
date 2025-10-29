@@ -52,7 +52,7 @@ export class PosOrderlineAccounting extends Base {
               }, 0);
     }
     get displayPriceUnit() {
-        return this.unitPrices.total_excluded * this.order_id.orderSign;
+        return this.unitPrices.total_excluded;
     }
 
     get priceIncl() {
