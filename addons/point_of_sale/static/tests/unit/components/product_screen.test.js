@@ -42,4 +42,38 @@ describe("product_screen.js", () => {
         expect(order.state).toBe("paid");
         expect(order.amount_paid).toBe(3.45);
     });
+
+    test("getNumpadButtons", async () => {
+        const store = await setupPosEnv();
+        const order = store.addNewOrder();
+        const product1 = store.models["product.template"].get(5);
+        await store.addLineToOrder(
+            {
+                product_tmpl_id: product1,
+                qty: 1,
+            },
+            order
+        );
+        const productScreen = await mountWithCleanup(ProductScreen, {
+            props: { orderUuid: order.uuid },
+        });
+        await store.applyDiscount(10);
+        const receivedButtonsDisableStatue = productScreen
+            .getNumpadButtons()
+            .filter((button) => ["quantity", "discount"].includes(button.value))
+            .map((button) => button.disabled);
+        const orderline = order.getSelectedOrderline();
+        expect(Math.abs(orderline.price_subtotal_incl).toString()).toBe(
+            ((order.amount_total + order.amount_tax) * 0.1).toPrecision(2)
+        );
+        expect(receivedButtonsDisableStatue).toEqual([true, true]);
+
+        await productScreen.addProductToOrder(product1);
+        const discountLine = order
+            .getOrderlines()
+            .filter((ol) => ol.isDiscountLine === true)
+            .at(0);
+
+        expect(Math.abs(discountLine.price_subtotal_incl)).toBe(0.69);
+    });
 });
