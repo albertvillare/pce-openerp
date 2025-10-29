@@ -13,6 +13,14 @@ export class ShadowOptionPlugin extends Plugin {
             SetShadowAction,
         },
     };
+    setup() {
+        // Migrate old shadow elements to use the new custom shadow class.
+        const oldShadowElements = this.editable.querySelectorAll(".shadow[style*=box-shadow]");
+        for (const el of oldShadowElements) {
+            el.classList.remove("shadow");
+            el.classList.add("o-shadow-custom");
+        }
+    }
 }
 
 export function getDefaultShadow(mode) {
@@ -72,15 +80,6 @@ export class SetShadowModeAction extends BuilderAction {
         return getShadowMode(editingElement, "mode");
     }
     apply({ editingElement, value: shadowMode }) {
-        if (shadowMode === "none") {
-            editingElement.classList.remove(shadowClass);
-            setBoxShadow(editingElement, "");
-            return;
-        }
-
-        if (!editingElement.classList.contains(shadowClass)) {
-            editingElement.classList.add(shadowClass);
-        }
         if (editingElement.style["box-shadow"] === "") {
             setBoxShadow(editingElement, getDefaultShadow(shadowMode));
         } else {
@@ -97,11 +96,20 @@ export class SetShadowModeAction extends BuilderAction {
 export class SetShadowAction extends BuilderAction {
     static id = "setShadow";
     apply({ editingElement, params: { mainParam: attributeName }, value }) {
+        if (editingElement.style.boxShadow === "") {
+            setBoxShadow(editingElement, getDefaultShadow("shadow"));
+        }
         const shadow = getCurrentShadow(editingElement);
         shadow[attributeName] = value;
         setBoxShadow(editingElement, shadowToString(shadow));
     }
     getValue({ editingElement, params: { mainParam: attributeName } }) {
         return getCurrentShadow(editingElement)[attributeName];
+    }
+    isApplied({ editingElement }) {
+        return editingElement.classList.contains("o-shadow-custom");
+    }
+    clean({ editingElement }) {
+        editingElement.style.removeProperty("box-shadow");
     }
 }
