@@ -132,3 +132,34 @@ class TestSaleMrpInvoices(TestSaleCommon):
             [replenisment_line['document_in'], replenisment_line['document_out'], replenisment_line['quantity'], replenisment_line['move_out'], replenisment_line['replenishment_filled']],
             [False, False, 10.0, None, True]
         )
+
+    def test_sale_line_route_overrides_product_routes(self):
+        """
+        Ensure that a route defined on the sale order line takes precedence over
+        product-level routes when selecting the procurement rule.
+        """
+        mto_route = self.env.ref('stock.route_warehouse0_mto')
+        manufacturing_route = self.env.ref('mrp.route_warehouse0_manufacture')
+        buying_route = self.env.ref('purchase_stock.route_warehouse0_buy')
+
+        product = self.env['product.product'].create({
+            'name': 'SuperProduct',
+            'is_storable': True,
+            'route_ids': [Command.set((mto_route + manufacturing_route).ids)]
+        })
+
+        so = self.env['sale.order'].create([
+            {
+                'partner_id': self.partner_a.id,
+                'order_line': [Command.create({
+                    'name': product.name,
+                    'product_id': product.id,
+                    'product_uom_qty': 8.0,
+                    'price_unit': product.list_price,
+                    'route_ids': [buying_route.id]
+                })]
+            }])
+        so.action_confirm()
+
+        self.assertEqual(so.mrp_production_count, 0)
+        self.assertEqual(so.delivery_count, 1)
