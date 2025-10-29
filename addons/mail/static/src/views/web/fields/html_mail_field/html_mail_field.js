@@ -33,7 +33,40 @@ export class HtmlMailField extends HtmlField {
         const config = super.getConfig();
         config.dropImageAsAttachment = false;
         config.Plugins = config.Plugins.filter((plugin) => plugin !== ColumnPlugin);
+        config.dynamicFieldPreprocess = this.dynamicFieldPreprocess.bind(this);
+        config.dynamicFieldPostprocess = this.dynamicFieldPostprocess.bind(this);
         return config;
+    }
+
+    dynamicFieldPreprocess({ element }) {
+        const regex = /^format_datetime\(([\w\-.]*)/;
+        const path = element.getAttribute("t-out")?.match(regex)[1];
+        if (path) {
+            element.removeAttribute("t-out");
+            element.setAttribute("t-field", path);
+        }
+    }
+
+    async dynamicFieldPostprocess({ path, label, fieldInfo, resModel, element }) {
+        if (fieldInfo.type !== "datetime") {
+            return;
+        }
+
+        const partnerFields = await this.ormService.call(`${resModel}`, "mail_get_partner_fields", [
+            [],
+        ]);
+
+        let out = partnerFields.length
+            ? `format_datetime(${path}, tz=object.${partnerFields[0]}.tz)`
+            : `format_datetime(${path})`;
+
+        if (label) {
+            const safeDefaultValue = label.replace(/'/g, "\\'");
+            out += ` or '${safeDefaultValue}'`;
+        }
+
+        element.setAttribute("t-out", out);
+        element.removeAttribute("t-field");
     }
 }
 
