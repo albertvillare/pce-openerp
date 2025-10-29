@@ -37,7 +37,9 @@ patch(PosStore.prototype, {
                 orderId,
             ]);
             const order = result["pos.order"][0];
-            await this.sendOrderInPreparation(order, { bypassPdis: true });
+            if (this.config.self_ordering_pay_after === "each") {
+                await this.sendOrderInPreparation(order);
+            }
             await this.printReceipt({ order });
         } catch {
             logPosMessage(
