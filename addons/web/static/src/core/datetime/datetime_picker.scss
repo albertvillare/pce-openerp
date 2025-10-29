@@ -15,6 +15,7 @@
     .o_select_end {
         --selected-day-color: #{mix(lighten($o-component-active-border, 10%), $o-component-active-bg, 15%)};
         --percent: calc(100% / sqrt(2));
+
         background:
             #{$o-component-active-bg}
             radial-gradient(
@@ -56,13 +57,9 @@
     // Utilities
 
     .o_date_item_picker .o_datetime_button {
-        &.o_selected,
-        &:hover,
-        &.o_today:not(.o_selected):hover {
-            &:not(.o_select_start):not(.o_select_end) {
-                background: $o-component-active-bg;
-                color: $o-component-active-color;
-            }
+        &.o_selected:not(.o_select_start, .o_select_end) {
+            background: $o-component-active-bg;
+            color: $o-component-active-color;
         }
     }
 
@@ -73,5 +70,23 @@
 
     .o_date_item_cell {
         aspect-ratio: 1;
+        position: relative;
+
+        &:hover, &:focus {
+            --DateTimePicker__Date-cell-border-color: #{$o-component-active-border};
+        }
+
+        &:not([disabled])::before {
+            content: '';
+            @include o-position-absolute(0,0,0,0);
+            aspect-ratio: 1;
+            border: $border-width solid var(--DateTimePicker__Date-cell-border-color);
+            border-radius: $border-radius-pill;
+            pointer-events: none;
+        }
+    }
+
+    .o_week_number_cell {
+        font-variant: tabular-nums;
     }
 }
