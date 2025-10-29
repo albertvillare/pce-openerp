@@ -37,12 +37,12 @@ export class DynamicSnippetCategory extends DynamicSnippet {
     }
 
     getQWebRenderOptions() {
-        const nodeData = this.el.dataset;
+        const templateData = this.el.querySelector('.dynamic_snippet_template').dataset;
         return Object.assign(super.getQWebRenderOptions(...arguments), {
-            colsCount: uiUtils.isSmall() ? 1 : parseInt(nodeData.columns),
-            rowSize: SIZE_CONFIG[nodeData.size].row,
-            gap: nodeData.gap,
-            rounded: nodeData.rounded,
+            colsCount: uiUtils.isSmall() ? 1 : parseInt(templateData.columns),
+            rowSize: SIZE_CONFIG[this.el.dataset.size].row,
+            gap: templateData.gap,
+            rounded: templateData.rounded,
         });
     }
 
