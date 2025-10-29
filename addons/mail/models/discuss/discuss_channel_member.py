@@ -21,7 +21,7 @@ SFU_MODE_THRESHOLD = 3
 
 class DiscussChannelMember(models.Model):
     _name = 'discuss.channel.member'
-    _inherit = ["bus.listener.mixin"]
+    _inherit = ["bus.listener.mixin", "discuss.sync.mixin"]
     _description = "Channel Member"
     _rec_names_search = ["channel_id", "partner_id", "guest_id"]
     _bypass_create_check = {}
@@ -232,48 +232,12 @@ class DiscussChannelMember(models.Model):
             for field_name in ['channel_id', 'partner_id', 'guest_id']:
                 if field_name in vals and vals[field_name] != channel_member[field_name].id:
                     raise AccessError(_('You can not write on %(field_name)s.', field_name=field_name))
-
-        def get_field_name(field_description):
-            if isinstance(field_description, Store.Attr):
-                return field_description.field_name
-            return field_description
-
-        def get_vals(member):
-            return {
-                get_field_name(field_description): (
-                    member[get_field_name(field_description)],
-                    field_description,
-                )
-                for field_description in self._sync_field_names()
-            }
-
-        old_vals_by_member = {member: get_vals(member) for member in self}
-        result = super().write(vals)
-        for member in self:
-            new_values = get_vals(member)
-            diff = []
-            for field_name, (new_value, field_description) in new_values.items():
-                old_value = old_vals_by_member[member][field_name][0]
-                if new_value != old_value:
-                    diff.append(field_description)
-            if diff:
-                store = Store(bus_channel=member._bus_channel())
-                diff.extend(
-                    [
-                        Store.One("channel_id", [], as_thread=True),
-                        *self.env["discuss.channel.member"]._to_store_persona(store.target, []),
-                    ]
-                )
-                if "message_unread_counter" in diff:
-                    # sudo: bus.bus: reading non-sensitive last id
-                    bus_last_id = self.env["bus.bus"].sudo()._bus_last_id()
-                    diff.append({"message_unread_counter_bus_id": bus_last_id})
-                store.add(member, diff).bus_send()
-        return result
+        return super().write(vals)
 
     @api.model
     def _sync_field_names(self):
-        return [
+        res = super()._sync_field_names()
+        res[None] += [
             "custom_channel_name",
             "custom_notifications",
             "last_interest_dt",
@@ -288,6 +252,31 @@ class DiscussChannelMember(models.Model):
             ),
             "unpin_dt",
         ]
+        return res
+
+    def _sync_field_handler(self):
+        res = super()._sync_field_handler()
+        res[None] = lambda store, diff: (
+            diff.extend(
+                [
+                    Store.One("channel_id", [], as_thread=True),
+                    *self.env["discuss.channel.member"]._to_store_persona(store.target, []),
+                ]
+            )
+        )
+        res["message_unread_counter"] = lambda store, diff: (
+            diff.append(
+                {
+                    # sudo: bus.bus: reading non-sensitive last id
+                    "message_unread_counter_bus_id": self.env["bus.bus"].sudo()._bus_last_id()
+                }
+            )
+        )
+        return res
+
+    def _get_bus_channel(self):
+        """Get the bus channel for this record. Override in specific models if needed."""
+        return self._bus_channel()
 
     def unlink(self):
         # sudo: discuss.channel.rtc.session - cascade unlink of sessions for self member
