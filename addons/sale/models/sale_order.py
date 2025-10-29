@@ -1122,6 +1122,18 @@ class SaleOrder(models.Model):
         else:
             return self.env.ref('sale.mail_template_sale_confirmation', raise_if_not_found=False)
 
+    def _get_rating_request_template(self):
+        self.ensure_one()
+
+        default_rating_template_id = self.env['ir.config_parameter'].sudo().get_int(
+            'sale.default_rating_request_template'
+        )
+        default_rating_template = self.env['mail.template'].browse(default_rating_template_id).exists()
+        if default_rating_template:
+            return default_rating_template
+
+        return self.env.ref('sale.mail_template_sale_order_rating', raise_if_not_found=False)
+
     def action_quotation_sent(self):
         """ Mark the given draft quotation(s) as sent.
 
@@ -1283,6 +1295,19 @@ class SaleOrder(models.Model):
             remaining_time = self.env['ir.cron']._commit_progress(processed=1)
             if not remaining_time:
                 break
+
+        date_limit = fields.Datetime.now() - timedelta(days=3)
+        rating_orders = self.search([
+            ('state', '=', 'sale'),
+            ('date_order', '>=', date_limit.replace(hour=0, minute=0, second=0)),
+            ('date_order', '<=', date_limit.replace(hour=23, minute=59, second=59)),
+            ('website_id', '!=', False),
+        ])
+
+        for order in rating_orders:
+            mail_template = order._get_rating_request_template()
+            if mail_template:
+                order._send_order_notification_mail(mail_template)
 
     def action_lock(self):
         self.locked = True
