@@ -31,7 +31,7 @@ export class BackgroundTypeAction extends BuilderAction {
         editingElement.style.setProperty("background-position", "");
         editingElement.style.setProperty(
             "background-size",
-            value !== "repeat-pattern" ? "" : "100px"
+            value !== "repeat-pattern" ? "" : "100px, cover"
         );
     }
     isApplied({ editingElement, value }) {
