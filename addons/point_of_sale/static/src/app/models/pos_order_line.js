@@ -481,13 +481,18 @@ export class PosOrderline extends Base {
 
     getTaxedlstUnitPrice() {
         const company = this.company;
-        const product = this.getProduct();
         const baseLine = accountTaxHelpers.prepare_base_line_for_taxes_computation(
             this,
             this.prepareBaseLineForTaxesComputationExtraValues({
-                price_unit: this.getlstPrice(),
+                price_unit: this.product_id.getPrice(
+                    false,
+                    1,
+                    this.price_extra,
+                    false,
+                    this.product_id
+                ),
                 quantity: 1,
-                tax_ids: product.taxes_id,
+                tax_ids: this.tax_ids,
             })
         );
         accountTaxHelpers.add_tax_details_in_base_line(baseLine, company);
