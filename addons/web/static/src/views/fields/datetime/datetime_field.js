@@ -9,8 +9,30 @@ import { exprToBoolean } from "@web/core/utils/strings";
 import { FIELD_WIDTHS } from "@web/views/list/column_width_hook";
 import { formatDate, formatDateTime } from "../formatters";
 import { standardFieldProps } from "../standard_field_props";
+import { DateTimeOperation } from "@web/model/relational_model/operation";
 
 const { DateTime } = luxon;
+
+/**
+ * Parse an operation that we can make on a datetime
+ * Examples:
+ *   "+=1"      -> +1 day
+ *   "-= 2w"    -> -2 weeks
+ *   "+=   3m"  -> +3 months
+ *   "-=4 y"    -> -4 years
+ *   "+=3H"     -> +3 hours
+ *   "+= 3 M"   -> +3 minutes
+ * @param {string} operation
+ * @returns {Operation}
+ */
+function parseDateTimeOperation(operation) {
+    const regex = /^(?<operator>[+\-*/])\s*=\s*(?<operand>-?\d+\s*[dwmyHMS]?)$/;
+    const match = operation.match(regex);
+    if (match?.groups) {
+        return new DateTimeOperation(match.groups?.operator, match.groups?.operand);
+    }
+    return false;
+}
 
 function getFormattedPlaceholder(value, type, options) {
     if (value instanceof luxon.DateTime) {
@@ -169,6 +191,14 @@ export class DateTimeField extends Component {
             onChange: () => {
                 this.state.range = this.isRange(this.state.value);
             },
+            onWillParseValues: (values) => {
+                const toUpdate = this.getParsedValues(values, parseDateTimeOperation);
+                if (Object.keys(toUpdate).length) {
+                    this.props.record.update(toUpdate);
+                    return true;
+                }
+                return false;
+            },
             onClose: () => {
                 this.picker.activeInput = "";
                 this.state.value = this.getRecordValue();
@@ -258,6 +288,17 @@ export class DateTimeField extends Component {
         } else {
             return this.props.record.data[this.props.name];
         }
+    }
+
+    getParsedValues(values, fn) {
+        const toUpdate = {};
+        const parsedValues = values.map((v) => v && fn(v));
+        for (const parseValue of parsedValues) {
+            if (parseValue) {
+                toUpdate[this.startDateField] = parseValue;
+            }
+        }
+        return toUpdate;
     }
 
     /**
